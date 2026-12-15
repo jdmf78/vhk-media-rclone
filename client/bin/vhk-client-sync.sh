@@ -42,19 +42,21 @@ if ! flock -n 9; then
   exit 0
 fi
 
-pull() {
-echo "Pull start (${METHOD}): ${SERVER_USER}@${SERVER_HOST} -> ${DEST}"
+# Pull from one address. Returns non-zero if it failed.
+pull_from() {
+local host="$1"
+echo "Pull start (${METHOD}): ${SERVER_USER}@${host} -> ${DEST}"
 
 case "${METHOD}" in
   rsync)
     ssh_cmd="ssh -i ${SSH_KEY} -p ${SERVER_PORT} -o IdentitiesOnly=yes -o BatchMode=yes"
-    ssh_cmd+=" -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${KNOWN_HOSTS}"
+    ssh_cmd+=" -o ConnectTimeout=10 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${KNOWN_HOSTS}"
     flags=(-a --delete --delete-delay -h --info=stats1)
     [[ -n ${MAX_DELETE:-} ]] && flags+=(--max-delete="${MAX_DELETE}")
     [[ ${mode} == "--dry-run" ]] && flags+=(--dry-run -v)
     [[ ${mode} == "--progress" ]] && flags+=(--info=progress2)
     # Path is relative to the folder the server exports (rrsync)
-    rsync "${flags[@]}" -e "${ssh_cmd}" "${SERVER_USER}@${SERVER_HOST}:./" "${DEST}/"
+    rsync "${flags[@]}" -e "${ssh_cmd}" "${SERVER_USER}@${host}:./" "${DEST}/" || return $?
     ;;
   rclone)
     flags=(--config "${RCLONE_CONFIG}" --create-empty-src-dirs
@@ -65,7 +67,7 @@ case "${METHOD}" in
       --progress) flags+=(-P) ;;
       *)          flags+=(--log-level INFO --stats 15m --stats-one-line) ;;
     esac
-    /usr/bin/rclone sync "${RCLONE_REMOTE}:" "${DEST}" "${flags[@]}"
+    /usr/bin/rclone sync "${RCLONE_REMOTE}:" "${DEST}" "${flags[@]}" --sftp-host "${host}" || return $?
     ;;
   *)
     echo "Unknown METHOD '${METHOD}' (use rsync or rclone)" >&2
@@ -74,6 +76,19 @@ case "${METHOD}" in
 esac
 
 echo "Pull finished: ${DEST}"
+}
+
+# Try the primary address (IP), then the fallback (host name).
+pull() {
+  if pull_from "${SERVER_HOST}"; then
+    return 0
+  fi
+  if [[ -n ${SERVER_HOST_FALLBACK:-} && ${SERVER_HOST_FALLBACK} != "${SERVER_HOST}" ]]; then
+    echo "Primary ${SERVER_HOST} failed, trying fallback ${SERVER_HOST_FALLBACK}" >&2
+    pull_from "${SERVER_HOST_FALLBACK}"
+    return $?
+  fi
+  return 1
 }
 
 # A remote trigger during a running pull is not lost: if the trigger file

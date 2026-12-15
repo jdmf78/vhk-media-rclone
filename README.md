@@ -15,13 +15,15 @@ SharePoint ──rclone, hourly :00──> SERVER ──rsync/rclone over SSH, h
 | Repository (clone here) | `/opt/vhk-media-rclone` |
 | Data (server and clients) | `/home/vhk/vhk-media-rclone/General` |
 | Data owner | user `vhk` |
+| Server address | `10.15.2.30` (fallback: host name `vhk-media-rclone`) |
+| Allowed network | `10.15.2.0/24` (clients, SSH trigger and webhook) |
 
 ## Which installer?
 
 | Machine | Installer | Pulls from |
 |---|---|---|
 | **The server** (one) | `./install-server.sh` | SharePoint (needs the client secret) |
-| **Each client** (any number) | `./install-client.sh --host <server>` | The server, over the local network (no secret) |
+| **Each client** (any number) | `./install-client.sh` | The server `10.15.2.30`, over the local network (no secret) |
 
 The client always fetches from the server. The server never pushes.
 
@@ -61,10 +63,10 @@ In this order, it:
 
 1. creates the user `vhk`
 2. installs rclone
-3. asks for the client secret (paste, hidden), then tests that read works and write is refused
+3. asks for `client_secret:` (paste, hidden), then tests that read works and write is refused
 4. runs the first sync (full, dry run or skip)
 5. installs the hourly service
-6. asks whether client servers will pull from this server. Answer **yes** if you have clients, and note the fingerprint it prints.
+6. sets up read-only rsync/sftp access for clients on `10.15.2.0/24` and prints the server fingerprint. Note it.
 7. sets up the remote trigger (SSH and HTTPS webhook) and prints how to use it.
 
 ### Or step by step instead of `install-server.sh`
@@ -78,7 +80,7 @@ In this order, it:
 ./scripts/03-configure-rclone.sh         # paste secret
 ./scripts/04-initial-sync.sh --full
 ./scripts/05-install-service.sh
-./scripts/06-setup-distribution.sh       # only if you have clients
+./scripts/06-setup-distribution.sh       # client access
 ./trigger/setup-trigger.sh               # remote trigger
 ```
 
@@ -99,8 +101,10 @@ cd /opt/vhk-media-rclone
 ### 2. Install
 
 ```bash
-./install-client.sh --host <server-ip-or-name>
+./install-client.sh
 ```
+
+Defaults: server `10.15.2.30`, fallback host name `vhk-media-rclone`, local user `vhk`, method rsync. Use `--host <ip>` only for a different server.
 
 The installer creates the user `vhk` first, then:
 
@@ -117,6 +121,10 @@ The installer creates the user `vhk` first, then:
 rsync is the default and recommended. Add `--method rclone` if you prefer rclone.
 
 Deletions are mirrored. A file removed on the server is removed on the client at the next pull.
+
+The client pulls from `10.15.2.30` first. If that fails, it tries the host name `vhk-media-rclone`. The server's host key is pinned for both.
+
+**Why the client does not log in as `vhk` on the server.** On the server, `vhk` owns the data with write access and holds the SharePoint secret. Clients use the read-only account `vhk-mirror` instead. On the client itself, `vhk` is the default user and owns the copy.
 
 ### Client without this repository (copy-paste)
 
@@ -145,7 +153,7 @@ cd /opt/vhk-media-rclone
 Back on the **client** (set `SERVER` to the server IP or name):
 
 ```bash
-SERVER=192.168.10.10
+SERVER=10.15.2.30
 
 # 3. First pull. Answer yes to the fingerprint after checking it matches the server.
 runuser -u vhk -- rsync -a --delete \
@@ -280,7 +288,7 @@ Notes:
 | `/etc/vhk-media-rclone/settings.env` | server | SharePoint folder, destination, schedule |
 | `/etc/vhk-media-rclone/distribution.env` | server | exported folder, client accounts |
 | `/etc/vhk-media-client/client.env` | client | server, method, destination, schedule |
-| `/etc/vhk-trigger/trigger.env` | both | SSH trigger and webhook on/off, port, address |
+| `/etc/vhk-trigger/trigger.env` | both | SSH trigger and webhook on/off, port, address, allowed network |
 
 Edit with your own editor (e.g. `vi`). Defaults come from `config/` and `client/` in the repository. After editing, apply with `./scripts/05-install-service.sh` (server) or `./install-client.sh --service-only` (client).
 
@@ -290,6 +298,7 @@ Edit with your own editor (e.g. `vi`). Defaults come from `config/` and `client/
 
 * **SharePoint access.** App `vhk-media-rclone` has only `Sites.Selected` with `read` on the VHK Video [EXT] site. `03-configure-rclone.sh` checks that writing is refused.
 * **Secret.** Only in `/home/vhk/.config/rclone/rclone.conf` (mode 600). Never commit it. The repository is public.
+* **Network.** Client keys, trigger keys and the webhook only accept `10.15.2.0/24` (`ALLOWED_NETWORK`). The webhook also accepts `127.0.0.1` for a Cloudflare Tunnel. If `ufw` is active, the installers open ports 22 and 9443 for that network only.
 * **Client access.** Two SSH accounts on the server, no password, no shell, no forwarding.
   * `vhk-mirror` (rsync). Keys forced to `rrsync -ro`, confined to the folder.
   * `vhk-mirror-sftp` (rclone). Chrooted, read-only sftp over a read-only bind mount.

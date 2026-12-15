@@ -15,7 +15,7 @@ if command -v apt-get >/dev/null; then
   log "Installing base packages (apt)"
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  apt-get install -y -qq curl unzip ca-certificates util-linux locales >/dev/null
+  apt-get install -y -qq curl unzip ca-certificates util-linux locales rsync >/dev/null
 elif command -v dnf >/dev/null; then
   log "Installing base packages (dnf)"
   dnf install -y -q curl unzip ca-certificates util-linux

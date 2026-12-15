@@ -61,7 +61,7 @@ if [[ ${write_config} -eq 1 ]]; then
     log "Using client secret from ${secret_file}"
   fi
   if [[ -z ${secret} ]]; then
-    read -r -s -p "Paste the client secret VALUE for app ${CLIENT_ID}: " secret
+    read -r -s -p "client_secret: " secret
     echo
   fi
   [[ -n ${secret} ]] || die "No client secret given"

@@ -11,7 +11,8 @@
 #   3. configure rclone (asks for client secret) and test read-only access
 #   4. initial sync (dry run / full / skip)
 #   5. install and enable the systemd service + timer
-#   6. optional: allow client servers to pull from this server
+#   6. client access: rsync/sftp read-only for clients on 10.15.2.0/24
+#      (skip with --clients=no)
 #   7. remote trigger: SSH + HTTPS webhook to force a sync, and cascade
 #      to clients after each sync
 #
@@ -63,13 +64,11 @@ log "Step 5/7: systemd service and timer"
 "${S}/05-install-service.sh"
 
 log "Step 6/7: client servers"
-if [[ -z ${CLIENTS} ]]; then
-  if confirm "Will other client servers pull the data from this server?"; then CLIENTS=yes; else CLIENTS=no; fi
-fi
-if [[ ${CLIENTS} == yes ]]; then
+# Always set up unless explicitly disabled with --clients=no
+if [[ ${CLIENTS} != no ]]; then
   "${S}/06-setup-distribution.sh"
 else
-  log "Skipped. Run ./scripts/06-setup-distribution.sh later if you add clients."
+  log "Skipped (--clients=no). Run ./scripts/06-setup-distribution.sh later if needed."
 fi
 
 log "Step 7/7: remote trigger (SSH + webhook)"

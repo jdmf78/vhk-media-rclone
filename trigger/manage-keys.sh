@@ -17,6 +17,7 @@ require_root
 
 TETC="/etc/vhk-trigger"
 [[ -f ${TETC}/trigger.env ]] || die "Trigger not set up. Run ./trigger/setup-trigger.sh"
+ensure_setting "${TETC}/trigger.env" "${REPO_DIR}/config/trigger.env" ALLOWED_NETWORK
 # shellcheck disable=SC1091
 source "${TETC}/trigger.env"
 KEYS="/etc/ssh/vhk-trigger/${TRIGGER_USER}"
@@ -33,6 +34,7 @@ case "${1:-}" in
     read -r ktype kdata _ <<<"${key}"
     printf '%s %s\n' "${ktype}" "${kdata}" | ssh-keygen -lf - >/dev/null || die "Not a valid SSH public key"
     opts="restrict"
+    [[ -z ${from} ]] && from="${ALLOWED_NETWORK:-}"
     [[ -n ${from} ]] && opts="${opts},from=\"${from}\""
     tmp="$(mktemp)"
     grep -v " vhk-trigger:${name}$" "${KEYS}" >"${tmp}" || true

@@ -84,3 +84,16 @@ confirm() {
   read -r -p "${prompt} [y/N] " reply
   [[ ${reply} =~ ^[YyJj]$ ]]
 }
+
+# Add a setting that is missing from an installed settings file, using the
+# repository default. Lets existing installations pick up new settings.
+#   ensure_setting <installed file> <repo file> <KEY>
+ensure_setting() {
+  local installed="$1" repo="$2" key="$3" line
+  [[ -f ${installed} && -f ${repo} ]] || return 0
+  grep -q "^${key}=" "${installed}" && return 0
+  line="$(grep "^${key}=" "${repo}" | head -n1)"
+  [[ -n ${line} ]] || return 0
+  printf '\n# Added by update\n%s\n' "${line}" >>"${installed}"
+  ok "Added ${line} to ${installed}"
+}

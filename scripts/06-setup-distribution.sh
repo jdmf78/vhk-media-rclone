@@ -33,6 +33,7 @@ elif ! cmp -s "${REPO_DIST}" "${ETC_DIST}"; then
     install -m 644 "${REPO_DIST}" "${ETC_DIST}"
   fi
 fi
+ensure_setting "${ETC_DIST}" "${REPO_DIST}" ALLOWED_NETWORK
 # shellcheck disable=SC1090
 source "${ETC_DIST}"
 
@@ -155,6 +156,10 @@ Match User ${SFTP_USER}
 EOF
 chmod 644 "${SSHD_DROPIN}"
 sshd -t || die "sshd config test failed. Fix before reloading: ${SSHD_DROPIN}"
+if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active"; then
+  ufw allow from "${ALLOWED_NETWORK}" to any port 22 proto tcp >/dev/null
+  ok "Firewall: SSH allowed from ${ALLOWED_NETWORK}"
+fi
 systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null \
   || warn "Could not reload sshd. Reload it manually."
 ok "sshd restrictions active"
@@ -165,6 +170,7 @@ echo
 echo "  rsync clients connect as  : ${MIRROR_USER}@$(hostname -f 2>/dev/null || hostname)"
 echo "  rclone clients connect as : ${SFTP_USER}@$(hostname -f 2>/dev/null || hostname)"
 echo "  Exported folder           : ${EXPORT_PATH} (read-only)"
+echo "  Allowed network           : ${ALLOWED_NETWORK}"
 echo "  Host key fingerprint (clients must confirm this):"
 if [[ -f /etc/ssh/ssh_host_ed25519_key.pub ]]; then
   echo "    $(ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub)"

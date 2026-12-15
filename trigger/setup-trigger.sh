@@ -39,6 +39,7 @@ log "Setting up remote trigger (${role}: starts ${SERVICE})"
 # 1. Settings
 install -d -m 755 "${TETC}"
 [[ -f ${TETC}/trigger.env ]] || install -m 644 "${REPO_DIR}/config/trigger.env" "${TETC}/trigger.env"
+ensure_setting "${TETC}/trigger.env" "${REPO_DIR}/config/trigger.env" ALLOWED_NETWORK
 # shellcheck disable=SC1091
 source "${TETC}/trigger.env"
 ADDRESS="${TRIGGER_ADDRESS:-}"
@@ -126,7 +127,8 @@ if [[ ${WEBHOOK} == yes ]]; then
   PIN="$(openssl x509 -in "${TETC}/tls/cert.pem" -pubkey -noout \
         | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64)"
 
-  sed -e "s|@TOKEN@|${TOKEN}|g" "${TRIG_DIR}/hooks.json.in" >"${TETC}/hooks.json"
+  sed -e "s|@TOKEN@|${TOKEN}|g" -e "s|@ALLOWED_NETWORK@|${ALLOWED_NETWORK:-0.0.0.0/0}|g" \
+    "${TRIG_DIR}/hooks.json.in" >"${TETC}/hooks.json"
   chown root:"${TRIGGER_USER}" "${TETC}/hooks.json"; chmod 640 "${TETC}/hooks.json"
 
   sed -e "s|@TRIGGER_USER@|${TRIGGER_USER}|g" \
@@ -138,7 +140,12 @@ if [[ ${WEBHOOK} == yes ]]; then
   systemctl daemon-reload
   systemctl enable vhk-webhook.service
   systemctl restart vhk-webhook.service
-  ok "Webhook listening on https://${ADDRESS}:${WEBHOOK_PORT}/hooks/vhk-sync"
+  ok "Webhook listening on https://${ADDRESS}:${WEBHOOK_PORT}/hooks/vhk-sync (from ${ALLOWED_NETWORK:-anywhere})"
+  if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active"; then
+    ufw allow from "${ALLOWED_NETWORK}" to any port "${WEBHOOK_PORT}" proto tcp >/dev/null
+    [[ ${SSH_TRIGGER} == yes ]] && ufw allow from "${ALLOWED_NETWORK}" to any port 22 proto tcp >/dev/null
+    ok "Firewall: ports ${WEBHOOK_PORT}/22 allowed from ${ALLOWED_NETWORK}"
+  fi
 
   # Values for install-client.sh / show-trigger.sh (root only)
   ( umask 077

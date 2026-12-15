@@ -18,7 +18,8 @@
 #      from the server after each sync
 #
 # Usage:
-#   ./install-client.sh --host <server> [--method rsync|rclone]
+#   ./install-client.sh [--host <server-ip>] [--method rsync|rclone]
+#   (default server: 10.15.2.30, fallback host name vhk-media-rclone)
 #                       [--sync=full|dry-run|skip]
 #   ./install-client.sh --service-only   (re-apply settings/units)
 set -euo pipefail
@@ -47,6 +48,7 @@ if [[ ! -f ${CETC} ]]; then
   install -m 644 "${CLIENT_DIR}/client-settings.env" "${CETC}"
   ok "Settings installed to ${CETC}"
 fi
+ensure_setting "${CETC}" "${CLIENT_DIR}/client-settings.env" SERVER_HOST_FALLBACK
 [[ -n ${opt_host} ]]   && sed -i "s|^SERVER_HOST=.*|SERVER_HOST=\"${opt_host}\"|" "${CETC}"
 [[ -n ${opt_method} ]] && sed -i "s|^METHOD=.*|METHOD=\"${opt_method}\"|" "${CETC}"
 # shellcheck disable=SC1090
@@ -84,8 +86,6 @@ if [[ ${SERVICE_ONLY} -eq 1 ]]; then
   exit 0
 fi
 
-[[ ${SERVER_HOST} != "vhk-media-rclone" ]] || \
-  warn "SERVER_HOST is still the default 'vhk-media-rclone'. Use --host if that name does not resolve."
 
 # 2. User
 if id "${SYNC_USER}" &>/dev/null; then
@@ -125,14 +125,22 @@ if [[ ! -f ${SSH_KEY} ]]; then
 fi
 
 if [[ ! -s ${KNOWN_HOSTS} ]]; then
-  log "Fetching host key of ${SERVER_HOST}:${SERVER_PORT}"
-  scan="$(ssh-keyscan -p "${SERVER_PORT}" -t ed25519 "${SERVER_HOST}" 2>/dev/null)" \
-    || die "Could not reach ${SERVER_HOST}:${SERVER_PORT}"
-  [[ -n ${scan} ]] || die "No ed25519 host key received from ${SERVER_HOST}"
+  scan=""
+  for h in "${SERVER_HOST}" "${SERVER_HOST_FALLBACK:-}"; do
+    [[ -n ${h} ]] || continue
+    log "Fetching host key of ${h}:${SERVER_PORT}"
+    scan="$(ssh-keyscan -T 10 -p "${SERVER_PORT}" -t ed25519 "${h}" 2>/dev/null || true)"
+    [[ -n ${scan} ]] && break
+  done
+  [[ -n ${scan} ]] || die "Server not reachable on ${SERVER_HOST} or ${SERVER_HOST_FALLBACK:-} (port ${SERVER_PORT})"
   echo "  Server host key fingerprint: $(ssh-keygen -lf - <<<"${scan}")"
-  echo "  Compare with the fingerprint printed by 06-setup-distribution.sh on the server."
+  echo "  Compare with the fingerprint printed by the server installation."
   confirm "Does the fingerprint match?" || die "Host key not confirmed. Nothing pinned."
-  printf '%s\n' "${scan}" >"${KNOWN_HOSTS}"
+  # One pinned key, valid for both the IP and the host name
+  names="${SERVER_HOST}"
+  [[ -n ${SERVER_HOST_FALLBACK:-} ]] && names="${names},${SERVER_HOST_FALLBACK}"
+  [[ ${SERVER_PORT} != 22 ]] && names="[${SERVER_HOST}]:${SERVER_PORT}${SERVER_HOST_FALLBACK:+,[${SERVER_HOST_FALLBACK}]:${SERVER_PORT}}"
+  printf '%s %s\n' "${names}" "$(awk '{print $2, $3}' <<<"${scan}")" >"${KNOWN_HOSTS}"
   chown "${SYNC_USER}:${SYNC_GROUP}" "${KNOWN_HOSTS}"
   chmod 644 "${KNOWN_HOSTS}"
   ok "Host key pinned in ${KNOWN_HOSTS}"
@@ -188,7 +196,7 @@ cat <<EOF
   cd /opt/vhk-media-rclone
   ./scripts/07-add-client.sh ${CLIENT_NAME} ${METHOD} '${PUB}'${cascade_args}
 
-  Optional, lock to this client's IP:  add  --from <client-ip>
+  Access is limited to the server's ALLOWED_NETWORK (default 10.15.2.0/24).
   The --trigger-* values let the server trigger this client after each sync.
   ------------------------------------------------------------------
 

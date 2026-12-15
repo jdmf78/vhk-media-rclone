@@ -10,11 +10,21 @@
     "response-message": "Sync requested\n",
     "trigger-rule-mismatch-http-response-code": 403,
     "trigger-rule": {
-      "match": {
-        "type": "value",
-        "value": "@TOKEN@",
-        "parameter": { "source": "header", "name": "X-Token" }
-      }
+      "and": [
+        {
+          "match": {
+            "type": "value",
+            "value": "@TOKEN@",
+            "parameter": { "source": "header", "name": "X-Token" }
+          }
+        },
+        {
+          "or": [
+            { "match": { "type": "ip-whitelist", "ip-range": "@ALLOWED_NETWORK@" } },
+            { "match": { "type": "ip-whitelist", "ip-range": "127.0.0.1/32" } }
+          ]
+        }
+      ]
     }
   }
 ]

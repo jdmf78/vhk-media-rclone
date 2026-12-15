@@ -23,6 +23,7 @@ require_root
 
 [[ -f ${ETC_DIR}/distribution.env && -f ${ETC_DIR}/distribution.paths ]] \
   || die "Run scripts/06-setup-distribution.sh first"
+ensure_setting "${ETC_DIR}/distribution.env" "${REPO_DIR}/config/distribution.env" ALLOWED_NETWORK
 # shellcheck disable=SC1091
 source "${ETC_DIR}/distribution.env"
 # shellcheck disable=SC1091
@@ -69,6 +70,8 @@ case "${method}" in
     account="${SFTP_USER}"
     ;;
 esac
+# Default: only from the allowed network
+[[ -z ${from} ]] && from="${ALLOWED_NETWORK:-}"
 [[ -n ${from} ]] && opts="${opts},from=\"${from}\""
 line="${opts} ${ktype} ${kdata} vhk-client:${name}:${method}"
 
