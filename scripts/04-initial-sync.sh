@@ -1,60 +1,35 @@
 #!/usr/bin/env bash
-# 04-initial-sync.sh
+# 04-initial-sync.sh   (SERVER)
 #
 # RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
 #
-# Run the first synchronisation by hand, with live progress.
-# rclone itself runs as vhk, so the data is owned by vhk.
+# First sync by hand, with progress. rclone runs as vhk, so vhk owns the data.
 #
 # Usage:
-#   ./scripts/04-initial-sync.sh --size      show size of the source folder
-#   ./scripts/04-initial-sync.sh --dry-run   show what would happen, change nothing
-#   ./scripts/04-initial-sync.sh --full      run the full first sync (use tmux/screen)
-#   ./scripts/04-initial-sync.sh --check     verify local copy is identical
+#   ./scripts/04-initial-sync.sh --size      size of the SharePoint folder
+#   ./scripts/04-initial-sync.sh --dry-run   show what would change
+#   ./scripts/04-initial-sync.sh --full      full sync (use tmux), then verify
+#   ./scripts/04-initial-sync.sh --check     compare SharePoint and local copy
 set -euo pipefail
 source "$(dirname "$0")/../lib/common.sh"
 require_root
 load_settings
+[[ -f ${ETC_SETTINGS} ]] || die "Run ./scripts/03-configure-rclone.sh first"
 
-mode="${1:-}"
-if [[ -z ${mode} ]]; then
-  echo "Choose: --size | --dry-run | --full | --check"
-  exit 1
-fi
+SYNC="${REPO_DIR}/bin/vhk-sync.sh"
+check() { as_sync_user rclone check "${REMOTE_SPEC}" "${DEST}" --config "${RCLONE_CONFIG}"; }
 
-mapfile -t flags < <(sync_flags)
-
-as_sync_user mkdir -p "${DEST}"
-
-case "${mode}" in
-  --size)
-    log "Size of ${REMOTE_SPEC}"
-    as_sync_user rclone --config "${RCLONE_CONFIG}" size "${REMOTE_SPEC}"
-    ;;
-  --dry-run)
-    log "Dry run: ${REMOTE_SPEC} -> ${DEST} (nothing is changed)"
-    as_sync_user rclone sync "${REMOTE_SPEC}" "${DEST}" "${flags[@]}" --dry-run -v
-    ;;
+case "${1:-}" in
+  --size)    as_sync_user rclone size "${REMOTE_SPEC}" --config "${RCLONE_CONFIG}" ;;
+  --dry-run) "${SYNC}" --dry-run ;;
   --full)
     if [[ -z ${TMUX:-} && -z ${STY:-} ]]; then
-      warn "Not inside tmux/screen. A long first sync stops if your SSH session drops."
+      warn "Not inside tmux. The sync stops if your SSH session drops."
       confirm "Continue anyway?" || exit 1
     fi
-    log "Full sync: ${REMOTE_SPEC} -> ${DEST}"
-    lock="${DEST_ROOT}/.vhk-sync.lock"
-    as_sync_user flock -n "${lock}" \
-      rclone sync "${REMOTE_SPEC}" "${DEST}" "${flags[@]}" -P \
-      || die "Sync failed or another sync is already running"
-    ok "First sync finished"
-    log "Verifying..."
-    as_sync_user rclone check "${REMOTE_SPEC}" "${DEST}" --config "${RCLONE_CONFIG}" \
-      && ok "Local copy is identical to SharePoint"
+    "${SYNC}" --progress
+    check && ok "Local copy is identical to SharePoint"
     ;;
-  --check)
-    log "Comparing ${REMOTE_SPEC} with ${DEST}"
-    as_sync_user rclone check "${REMOTE_SPEC}" "${DEST}" --config "${RCLONE_CONFIG}"
-    ;;
-  *)
-    die "Unknown option ${mode}. Use --size | --dry-run | --full | --check"
-    ;;
+  --check)   check ;;
+  *)         die "Use --size | --dry-run | --full | --check" ;;
 esac

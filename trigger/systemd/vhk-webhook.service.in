@@ -7,7 +7,7 @@ After=network-online.target
 [Service]
 User=@TRIGGER_USER@
 Group=@TRIGGER_USER@
-ExecStart=@WEBHOOK_BIN@ -hooks /etc/vhk-trigger/hooks.json -ip @WEBHOOK_BIND@ -port @WEBHOOK_PORT@ -secure -cert /etc/vhk-trigger/tls/cert.pem -key /etc/vhk-trigger/tls/key.pem
+ExecStart=@WEBHOOK_BIN@ -hooks /etc/vhk-trigger/hooks.json -ip 0.0.0.0 -port @WEBHOOK_PORT@ -secure -cert /etc/vhk-trigger/tls/cert.pem -key /etc/vhk-trigger/tls/key.pem
 Restart=on-failure
 RestartSec=5
 

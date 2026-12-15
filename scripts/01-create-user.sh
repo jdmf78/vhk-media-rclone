@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 01-create-user.sh
+# 01-create-user.sh   (SERVER)
 #
 # RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
 #
-# Create the non-root sync user (default: vhk) that runs the sync and owns
-# the data. Safe to run again.
+# Creates user vhk (no password; it only owns the data and runs the service)
+# and the data folder. Safe to run again.
 #
 # Usage: ./scripts/01-create-user.sh
 set -euo pipefail
@@ -12,36 +12,14 @@ source "$(dirname "$0")/../lib/common.sh"
 require_root
 load_settings
 
-if id "${SYNC_USER}" &>/dev/null; then
-  ok "User ${SYNC_USER} already exists"
-else
-  log "Creating user ${SYNC_USER}"
+if ! id "${SYNC_USER}" &>/dev/null; then
   useradd --create-home --shell /bin/bash --user-group "${SYNC_USER}"
-  ok "User ${SYNC_USER} created (no password, it only owns the data and runs the service)"
+  ok "User ${SYNC_USER} created (no password)"
 fi
-
-# Let the user read the journal (journalctl -u vhk-sync) without root
-if getent group systemd-journal >/dev/null; then
-  usermod -aG systemd-journal "${SYNC_USER}"
-  ok "${SYNC_USER} added to systemd-journal group"
-fi
-
-# UTF-8 locale for interactive shells (æøå shown correctly by ls)
+# UTF-8 so æøå show correctly in ls
 HOME_DIR="$(getent passwd "${SYNC_USER}" | cut -d: -f6)"
-BASHRC="${HOME_DIR}/.bashrc"
-touch "${BASHRC}"
-if ! grep -q 'vhk-media-rclone locale' "${BASHRC}"; then
-  cat >>"${BASHRC}" <<'EOF'
+grep -q 'LANG=C.UTF-8' "${HOME_DIR}/.bashrc" 2>/dev/null \
+  || printf '\nexport LANG=C.UTF-8 LC_ALL=C.UTF-8\n' >>"${HOME_DIR}/.bashrc"
 
-# vhk-media-rclone locale (UTF-8 for Danish characters)
-export LANG=C.UTF-8
-export LC_ALL=C.UTF-8
-EOF
-  chown "${SYNC_USER}:${SYNC_GROUP}" "${BASHRC}"
-  ok "UTF-8 locale added to ${BASHRC}"
-fi
-
-# Data folder
-install -d -o "${SYNC_USER}" -g "${SYNC_GROUP}" -m 750 "${DEST_ROOT}"
-install -d -o "${SYNC_USER}" -g "${SYNC_GROUP}" -m 750 "${DEST}"
-ok "Data folder ready: ${DEST}"
+install -d -o "${SYNC_USER}" -g "${SYNC_GROUP}" -m 750 "${DEST_ROOT}" "${DEST}"
+ok "Data folder: ${DEST}"

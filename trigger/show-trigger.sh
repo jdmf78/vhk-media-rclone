@@ -3,38 +3,32 @@
 #
 # RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
 #
-# Show how to trigger a sync on this machine remotely: SSH command,
-# webhook URL, token, certificate pin, curl example.
+# Shows how to trigger a sync on this machine.
 #
 # Usage: ./trigger/show-trigger.sh
 set -euo pipefail
 source "$(dirname "$0")/../lib/common.sh"
 require_root
-
-TETC="/etc/vhk-trigger"
-[[ -f ${TETC}/trigger.env ]] || die "Trigger not set up. Run ./trigger/setup-trigger.sh"
+[[ -f /etc/vhk-trigger/info.env ]] || die "Run ./trigger/setup-trigger.sh first"
 # shellcheck disable=SC1091
-source "${TETC}/trigger.env"
-host="$(hostname -I 2>/dev/null | awk '{print $1}')"
+source /etc/vhk-trigger/trigger.env
+# shellcheck disable=SC1091
+source /etc/vhk-trigger/info.env
+host="${TRIGGER_URL#https://}"; host="${host%%:*}"
 
-echo
-echo "  Remote trigger on $(hostname)"
-echo "  ------------------------------------------------------------------"
-if [[ ${SSH_TRIGGER} == yes ]]; then
-  echo "  SSH      ssh -i <your key> ${TRIGGER_USER}@${host:-<this host>}"
-  echo "           allow a key:  ./trigger/manage-keys.sh --add <name> '<public key>'"
-fi
-if [[ ${WEBHOOK} == yes && -f ${TETC}/info.env ]]; then
-  # shellcheck disable=SC1091
-  source "${TETC}/info.env"
-  echo "  Webhook  POST ${TRIGGER_URL}"
-  echo "           header  X-Token: ${TRIGGER_TOKEN}"
-  echo "           TLS pin sha256//${TRIGGER_PIN}"
-  echo
-  echo "  Test:"
-  echo "    curl -X POST -k --pinnedpubkey 'sha256//${TRIGGER_PIN}' \\"
-  echo "         -H 'X-Token: ${TRIGGER_TOKEN}' ${TRIGGER_URL}"
-fi
-echo
-echo "  Log:  journalctl -t vhk-trigger -n 20"
-echo
+cat <<EOF
+
+  Remote trigger on $(hostname)   (allowed from ${ALLOWED_NETWORK})
+  ----------------------------------------------------------------
+  SSH      ssh -i <key> ${TRIGGER_USER}@${host}
+           allow a key: ./trigger/manage-keys.sh --add <name> '<public key>'
+
+  Webhook  POST ${TRIGGER_URL}
+           X-Token: ${TRIGGER_TOKEN}
+
+  Test     curl -X POST -k --pinnedpubkey 'sha256//${TRIGGER_PIN}' \\
+             -H 'X-Token: ${TRIGGER_TOKEN}' ${TRIGGER_URL}
+
+  Log      journalctl -t vhk-trigger -n 20
+
+EOF

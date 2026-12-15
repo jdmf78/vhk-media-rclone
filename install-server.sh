@@ -3,91 +3,36 @@
 #
 # RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
 #
-# For the ONE server that pulls from SharePoint. Client servers use
-# install-client.sh instead.
+# For the ONE server that pulls from SharePoint. Clients use install-client.sh.
 #
-#   1. create sync user (vhk)
-#   2. install rclone
-#   3. configure rclone (asks for client secret) and test read-only access
-#   4. initial sync (dry run / full / skip)
-#   5. install and enable the systemd service + timer
-#   6. client access: rsync/sftp read-only for clients on 10.15.2.0/24
-#      (skip with --clients=no)
-#   7. remote trigger: SSH + HTTPS webhook to force a sync, and cascade
-#      to clients after each sync
+#   1. user vhk and data folder
+#   2. rclone and rsync
+#   3. rclone config (asks for client_secret), tests read works / write refused
+#   4. first sync (asks: full, dry run or skip)
+#   5. hourly sync service
+#   6. client access: rsync read-only for 10.15.2.0/24
+#   7. remote trigger: SSH + HTTPS webhook, cascade to clients
 #
 # Usage: ./install-server.sh
-#        ./install-server.sh --sync=full|dry-run|skip --clients=yes|no
 set -euo pipefail
 source "$(dirname "$0")/lib/common.sh"
 require_root
-
-SYNC_MODE=""; CLIENTS=""
-for arg in "$@"; do
-  case "${arg}" in
-    --sync=full|--sync=dry-run|--sync=skip) SYNC_MODE="${arg#--sync=}" ;;
-    --clients=yes|--clients=no) CLIENTS="${arg#--clients=}" ;;
-    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
-    *) die "Unknown option ${arg}" ;;
-  esac
-done
-
 S="${REPO_DIR}/scripts"
-chmod +x "${S}"/*.sh "${REPO_DIR}/bin/vhk-sync.sh"
 
-log "Step 1/7: sync user";            "${S}/01-create-user.sh"
-log "Step 2/7: rclone";               "${S}/02-install-rclone.sh"
-log "Step 3/7: rclone configuration"; "${S}/03-configure-rclone.sh"
+log "1/7 User";              "${S}/01-create-user.sh"
+log "2/7 rclone";            "${S}/02-install-rclone.sh"
+log "3/7 rclone config";     "${S}/03-configure-rclone.sh"
 
-load_settings
-log "Step 4/7: initial sync"
-if [[ -z ${SYNC_MODE} ]]; then
-  "${S}/04-initial-sync.sh" --size || true
-  echo
-  echo "  f) full first sync now (can take hours, best inside tmux/screen)"
-  echo "  d) dry run only (shows what would be downloaded)"
-  echo "  s) skip (the service will do the first sync on its first run)"
-  read -r -p "Choose [f/d/s]: " choice
-  case "${choice}" in
-    f|F) SYNC_MODE="full" ;;
-    d|D) SYNC_MODE="dry-run" ;;
-    *)   SYNC_MODE="skip" ;;
-  esac
-fi
-case "${SYNC_MODE}" in
-  full)    "${S}/04-initial-sync.sh" --full ;;
-  dry-run) "${S}/04-initial-sync.sh" --dry-run ;;
-  skip)    log "Initial sync skipped" ;;
+log "4/7 First sync"
+"${S}/04-initial-sync.sh" --size || true
+read -r -p "First sync now? f = full, d = dry run, s = skip (timer does it) [f/d/s]: " c
+case "${c}" in
+  f|F) "${S}/04-initial-sync.sh" --full ;;
+  d|D) "${S}/04-initial-sync.sh" --dry-run ;;
 esac
 
-log "Step 5/7: systemd service and timer"
-"${S}/05-install-service.sh"
+log "5/7 Hourly service";    "${S}/05-install-service.sh"
+log "6/7 Client access";     "${S}/06-setup-distribution.sh"
+log "7/7 Remote trigger";    "${REPO_DIR}/trigger/setup-trigger.sh" --role server
 
-log "Step 6/7: client servers"
-# Always set up unless explicitly disabled with --clients=no
-if [[ ${CLIENTS} != no ]]; then
-  "${S}/06-setup-distribution.sh"
-else
-  log "Skipped (--clients=no). Run ./scripts/06-setup-distribution.sh later if needed."
-fi
-
-log "Step 7/7: remote trigger (SSH + webhook)"
-"${REPO_DIR}/trigger/setup-trigger.sh" --role server
-
-echo
 ok "Server installation complete"
-cat <<EOF
-
-  Source        ${REMOTE_SPEC}
-  Destination   ${DEST}
-  Runs as       ${SYNC_USER}
-  Schedule      ${SCHEDULE}
-
-  Useful commands (as root):
-    systemctl list-timers vhk-sync.timer
-    journalctl -u vhk-sync.service -f
-    ${REPO_DIR}/scripts/04-initial-sync.sh --check
-    /usr/local/bin/vhk-sync.sh            # manual run
-    ${REPO_DIR}/trigger/show-trigger.sh   # how to trigger remotely
-
-EOF
