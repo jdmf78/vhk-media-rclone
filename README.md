@@ -158,6 +158,18 @@ The HTTP action needs a Power Automate **Premium** licence. Clients follow throu
 
 ---
 
+## Run a sync manually (as root)
+
+Output appears directly in the terminal. The scripts switch to `vhk` by themselves, and skip if a sync is already running.
+
+| | Server (SharePoint to server) | Client (server to client) |
+|---|---|---|
+| Sync now | `vhk-sync.sh` | `vhk-client-sync.sh` |
+| With live progress | `vhk-sync.sh --progress` | `vhk-client-sync.sh --progress` |
+| Show what would change | `vhk-sync.sh --dry-run` | `vhk-client-sync.sh --dry-run` |
+
+`systemctl start vhk-sync` (or `vhk-client-sync`) does the same in the background, with the output in `journalctl`.
+
 ## Day to day (as root)
 
 | Task | Server | Client |
