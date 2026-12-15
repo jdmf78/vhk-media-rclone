@@ -25,11 +25,48 @@ SharePoint ──rclone (hourly)──> SERVER 10.15.2.30 ──rsync over SSH (
 
 ---
 
+## Getting the repository (server and clients)
+
+Two ways, both as root. The repository goes to `/opt/vhk-media-rclone`.
+
+**HTTPS** (no setup, the repository is public):
+
+```bash
+git clone https://github.com/jdmf78/vhk-media-rclone.git /opt/vhk-media-rclone
+```
+
+**SSH with a read-only deploy key** (one key per machine):
+
+```bash
+# 1. Key for this machine
+ssh-keygen -t ed25519 -N "" -C "vhk-media-rclone deploy $(hostname -s)" -f /root/.ssh/vhk-media-rclone-deploy
+cat /root/.ssh/vhk-media-rclone-deploy.pub
+```
+
+2. In GitHub: repository `jdmf78/vhk-media-rclone`, Settings, Deploy keys, Add deploy key. Paste the key, title = the machine name, leave **Allow write access unticked** (read-only).
+
+```bash
+# 3. Use the key for github.com
+cat >>/root/.ssh/config <<'EOF'
+Host github.com
+    IdentityFile /root/.ssh/vhk-media-rclone-deploy
+    IdentitiesOnly yes
+EOF
+chmod 600 /root/.ssh/config
+
+# 4. Clone (confirm GitHub's fingerprint the first time)
+git clone git@github.com:jdmf78/vhk-media-rclone.git /opt/vhk-media-rclone
+```
+
+GitHub accepts each deploy key in only one place, so every server and client needs its own key. To switch an existing HTTPS clone to SSH: `git -C /opt/vhk-media-rclone remote set-url origin git@github.com:jdmf78/vhk-media-rclone.git`
+
+---
+
 ## Server
 
 ```bash
 apt-get update && apt-get install -y git tmux
-git clone https://github.com/jdmf78/vhk-media-rclone.git /opt/vhk-media-rclone
+# clone to /opt/vhk-media-rclone (HTTPS or SSH, see above)
 cd /opt/vhk-media-rclone
 tmux
 ./install-server.sh
@@ -51,7 +88,7 @@ The same steps one by one: `scripts/01` to `scripts/06`, then `./trigger/setup-t
 
 ```bash
 apt-get update && apt-get install -y git
-git clone https://github.com/jdmf78/vhk-media-rclone.git /opt/vhk-media-rclone
+# clone to /opt/vhk-media-rclone (HTTPS or SSH, see above)
 cd /opt/vhk-media-rclone
 ./install-client.sh
 ```
