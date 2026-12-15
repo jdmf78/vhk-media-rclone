@@ -4,7 +4,7 @@
 # RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
 #
 # SSH keys that may trigger a sync here. A key can only request a sync:
-# no shell, no files, no forwarding, only from the allowed network.
+# no shell, no files, no forwarding. Works from anywhere.
 #
 # Usage:
 #   ./trigger/manage-keys.sh --add <name> '<ssh public key>'
@@ -33,8 +33,8 @@ case "${1:-}" in
     read -r ktype kdata _ <<<"${key}"
     printf '%s %s\n' "${ktype}" "${kdata}" | ssh-keygen -lf - >/dev/null 2>&1 || die "Not a valid SSH public key"
     remove "${name}"
-    echo "restrict,from=\"${ALLOWED_NETWORK}\" ${ktype} ${kdata} vhk-trigger:${name}" >>"${KEYS}"
-    ok "Trigger key '${name}' added (from ${ALLOWED_NETWORK})"
+    echo "restrict ${ktype} ${kdata} vhk-trigger:${name}" >>"${KEYS}"
+    ok "Trigger key '${name}' added"
     ;;
   --list)    grep -o 'vhk-trigger:.*$' "${KEYS}" | cut -d: -f2 || echo "(none)" ;;
   --remove)  grep -q " vhk-trigger:${2:-}$" "${KEYS}" || die "No key named '${2:-}'"

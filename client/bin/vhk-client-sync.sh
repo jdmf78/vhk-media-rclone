@@ -13,7 +13,7 @@ export LANG=C.UTF-8 LC_ALL=C.UTF-8
 SETTINGS="${VHK_CLIENT_SETTINGS:-/etc/vhk-media-client/client.env}"
 # shellcheck disable=SC1090
 source "${SETTINGS}"
-SERVER_USER="${SERVER_USER:-vhk-mirror}"
+SERVER_USER="${SERVER_USER:-vhk}"
 
 if [[ ${EUID} -eq 0 ]]; then
   exec runuser -u "${SYNC_USER}" -- env VHK_CLIENT_SETTINGS="${SETTINGS}" "$0" "$@"

@@ -15,12 +15,13 @@ SharePoint ──rclone (hourly)──> SERVER 10.15.2.30 ──rsync over SSH (
 | Repository | `/opt/vhk-media-rclone` (never inside `/home/vhk`) |
 | Data | `/home/vhk/vhk-media-rclone/General`, owned by `vhk` |
 | Server | `10.15.2.30`, fallback host name `vhk-media-rclone` |
-| Allowed network | `10.15.2.0/24` |
+| rsync pulls allowed from | `10.15.2.0/24` |
+| Remote triggers allowed from | anywhere (token or key) |
 
 ## Who runs what
 
 * **root runs everything**: cloning, installing, every script and command in this README. Log in as root first (`su -` or `sudo -i`).
-* **`vhk` runs nothing by hand.** It owns the data and the services run as it. Every script stops if you are not root.
+* **`vhk` is the default account everywhere.** It owns the data, the services run as it, and clients pull from the server as `vhk`. You never log in as `vhk` by hand. Every script stops if you are not root.
 
 ---
 
@@ -41,7 +42,7 @@ The installer, in order:
 3. asks for `client_secret:` (paste, hidden), tests that read works and write is refused
 4. offers the first sync (full, dry run or skip)
 5. installs the hourly sync
-6. sets up read-only rsync access for clients and prints the **server fingerprint**
+6. lets clients pull as `vhk` with read-only rsync (10.15.2.0/24) and prints the **server fingerprint**
 7. sets up the remote trigger and prints the webhook URL and token
 
 The same steps one by one: `scripts/01` to `scripts/06`, then `./trigger/setup-trigger.sh --role server`.
@@ -61,7 +62,7 @@ The installer creates user `vhk`, then:
 2. prints a command. **Run it on the server as root**, then press Enter on the client.
 3. tests the connection, offers the first pull and installs the hourly pull and the remote trigger.
 
-The client pulls from `10.15.2.30` and falls back to the host name `vhk-media-rclone`. It logs in to the server as the read-only account `vhk-mirror`, never as `vhk`, because on the server `vhk` holds the secret and can write.
+The client pulls from `10.15.2.30` as `vhk` and falls back to the host name `vhk-media-rclone`. On the server, every client key is forced to `rrsync -ro`, so a client can only read the data folder: no shell, no writes, no other files.
 
 ---
 
@@ -71,7 +72,7 @@ Installed on the server and on every client. On the server it starts the SharePo
 
 * A sync never runs twice at once. A trigger during a running sync gives one extra run afterwards.
 * **Cascade:** after each successful server sync, the server triggers all clients, so they update within minutes.
-* Only accepted from `10.15.2.0/24`.
+* Accepted from anywhere. The webhook needs the token, SSH needs an allowed key.
 
 Show URL, token and commands: `./trigger/show-trigger.sh`
 
@@ -164,18 +165,18 @@ Edit with `vi`, then rerun `./scripts/05-install-service.sh` (server) or `./inst
 | File | Machine | Controls |
 |---|---|---|
 | `/etc/vhk-media-rclone/settings.env` | server | SharePoint folder, destination, schedule, transfers |
-| `/etc/vhk-media-rclone/distribution.env` | server | exported folder, allowed network |
+| `/etc/vhk-media-rclone/distribution.env` | server | exported folder, rsync network |
 | `/etc/vhk-media-client/client.env` | client | server IP and host name, destination, schedule |
-| `/etc/vhk-trigger/trigger.env` | both | webhook port, allowed network |
+| `/etc/vhk-trigger/trigger.env` | both | webhook port, address |
 
 ## Security
 
 * **SharePoint.** The app has only `Sites.Selected` with `read` on VHK Video [EXT]. The installer checks that writing is refused.
 * **Secret.** Only in `/home/vhk/.config/rclone/rclone.conf` (mode 600). Never commit it, the repository is public.
-* **Clients.** Account `vhk-mirror`, no password, no shell, no forwarding. Each key is forced to `rrsync -ro` on the data folder and limited to `10.15.2.0/24`.
-* **Trigger.** Account `vhk-trigger` can only touch one file. Webhook: TLS, 256-bit token, allowed network only. The server pins each client certificate for the cascade.
-* **Keys** live in `/etc/ssh/vhk-mirror/` and `/etc/ssh/vhk-trigger/`, owned by root. Clients pin the server host key.
-* If `ufw` is active, ports 22 and 9443 are opened for `10.15.2.0/24` only.
+* **rsync.** Clients log in as `vhk` with keys only. Each key is forced to `rrsync -ro` on the data folder and limited to `10.15.2.0/24`. No password, no shell, no forwarding for `vhk` over SSH.
+* **Trigger.** Account `vhk-trigger` can only touch one file. Webhook: TLS and a 256-bit token, from anywhere. The server pins each client certificate for the cascade.
+* **Keys** live in `/etc/ssh/vhk-clients/` and `/etc/ssh/vhk-trigger/`, owned by root. Clients pin the server host key.
+* If `ufw` is active: port 22 for rsync from `10.15.2.0/24`, ports 22 and 9443 for triggers from anywhere.
 
 **Rotate the secret:** create a new one in Entra (App registrations, `vhk-media-rclone`, Certificates & secrets), run `./scripts/03-configure-rclone.sh`, paste it, delete the old one.
 

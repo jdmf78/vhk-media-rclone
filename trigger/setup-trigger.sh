@@ -8,7 +8,8 @@
 #   - path unit: touching /var/lib/vhk-trigger/request starts the local sync
 #   - SSH:     ssh -i <key> vhk-trigger@<host>   (keys: trigger/manage-keys.sh)
 #   - webhook: POST https://<host>:9443/hooks/vhk-sync, header X-Token
-#              (self-signed TLS, random token, allowed network only)
+#              (self-signed TLS, random token)
+# Triggers are accepted from anywhere, protected by token or key.
 #
 # Usage: ./trigger/setup-trigger.sh --role server|client
 set -euo pipefail
@@ -72,7 +73,7 @@ chmod 640 "${TETC}/tls/key.pem"
 PIN="$(openssl x509 -in "${TETC}/tls/cert.pem" -pubkey -noout \
       | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64)"
 
-sed -e "s|@TOKEN@|${TOKEN}|g" -e "s|@ALLOWED_NETWORK@|${ALLOWED_NETWORK}|g" \
+sed -e "s|@TOKEN@|${TOKEN}|g" \
   "${T}/hooks.json.in" >"${TETC}/hooks.json"
 chown root:"${TRIGGER_USER}" "${TETC}/hooks.json"
 chmod 640 "${TETC}/hooks.json"
@@ -89,8 +90,8 @@ systemctl daemon-reload
 systemctl enable --now vhk-trigger.path
 systemctl enable vhk-webhook.service
 systemctl restart vhk-webhook.service
-ufw_allow "${WEBHOOK_PORT}" "${ALLOWED_NETWORK}"
-ufw_allow 22 "${ALLOWED_NETWORK}"
+ufw_allow "${WEBHOOK_PORT}" any
+ufw_allow 22 any
 ok "Remote trigger ready (starts ${SERVICE})"
 
 "${T}/show-trigger.sh"

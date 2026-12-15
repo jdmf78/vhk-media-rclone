@@ -18,7 +18,7 @@ host="${TRIGGER_URL#https://}"; host="${host%%:*}"
 
 cat <<EOF
 
-  Remote trigger on $(hostname)   (allowed from ${ALLOWED_NETWORK})
+  Remote trigger on $(hostname)
   ----------------------------------------------------------------
   SSH      ssh -i <key> ${TRIGGER_USER}@${host}
            allow a key: ./trigger/manage-keys.sh --add <name> '<public key>'
