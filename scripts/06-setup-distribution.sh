@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # 06-setup-distribution.sh   (SERVER)
+#
+# RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
+#
 # Let client servers pull the local replica read-only over SSH.
 #
 #   rsync clients  -> account MIRROR_USER, every key forced to

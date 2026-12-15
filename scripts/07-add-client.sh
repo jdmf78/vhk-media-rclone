@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # 07-add-client.sh   (SERVER)
+#
+# RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
+#
 # Allow one client server to pull the replica, read-only.
 #   rsync  -> key added for MIRROR_USER, forced to "rrsync -ro EXPORT_PATH"
 #   rclone -> key added for SFTP_USER (chrooted read-only sftp, see sshd)

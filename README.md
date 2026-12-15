@@ -16,13 +16,22 @@ SharePoint ──rclone, hourly :00──> SERVER ──rsync/rclone over SSH, h
 | Data (server and clients) | `/home/vhk/vhk-media-rclone/General` |
 | Data owner | user `vhk` |
 
-> Clone to `/opt/vhk-media-rclone`, never into `/home/vhk`. That would collide with the data folder. The scripts refuse to run if it does.
+## Who runs what
 
-All commands below run **as root**.
+| User | Does |
+|---|---|
+| **root** | **Everything you type.** Cloning, installing, every script, every command in this README. |
+| `vhk` | Nothing by hand. It only owns the data and the background service runs as it. Created by the scripts, no password. |
+
+* **Log in as root before you start** (`su -` or `sudo -i`).
+* **Never run the scripts as `vhk`.** Every script checks this and stops if you are not root.
+* Clone to `/opt/vhk-media-rclone`, **never into `/home/vhk`**, which would collide with the data folder. The scripts refuse to run if it does.
 
 ---
 
 ## Server
+
+All steps as **root**.
 
 ### 1. Get the repository
 
@@ -38,19 +47,19 @@ cd /opt/vhk-media-rclone
 ./scripts/01-create-user.sh
 ```
 
-### 3. Store the client secret (local file, never pushed)
-
-```bash
-install -m 600 /dev/null config/client-secret.local
-nano config/client-secret.local          # paste the secret value
-```
-
-### 4. Install rclone and configure
+### 3. Install rclone
 
 ```bash
 ./scripts/02-install-rclone.sh
-./scripts/03-configure-rclone.sh         # also tests: read works, write refused
 ```
+
+### 4. Configure rclone
+
+```bash
+./scripts/03-configure-rclone.sh
+```
+
+It asks for the client secret. Paste it and press Enter (input is hidden). It then tests that reading works and writing is refused.
 
 ### 5. First sync
 
@@ -77,6 +86,8 @@ Steps 2 to 6 in one go: `./install.sh`
 
 ## Client
 
+All steps as **root**.
+
 ### 1. Get the repository
 
 ```bash
@@ -94,7 +105,7 @@ cd /opt/vhk-media-rclone
 The installer creates the user `vhk` first, then:
 
 1. Shows the server fingerprint. Confirm it matches server step 7.
-2. Prints a command. **Run it on the server**, then press Enter on the client:
+2. Prints a command. **Run it on the server as root** (in `/opt/vhk-media-rclone`), then press Enter on the client:
 
    ```bash
    ./scripts/07-add-client.sh <client-name> rsync '<public key>'
@@ -108,12 +119,14 @@ Use `--method rclone` instead of `rsync` if you prefer rclone.
 
 ## Day to day
 
+As **root**.
+
 | Task | Server | Client |
 |---|---|---|
 | Next run | `systemctl list-timers vhk-sync.timer` | `systemctl list-timers vhk-client-sync.timer` |
 | Log | `journalctl -u vhk-sync -f` | `journalctl -u vhk-client-sync -f` |
 | Run now | `systemctl start vhk-sync` | `systemctl start vhk-client-sync` |
-| Verify copy | `./scripts/04-initial-sync.sh --check` | `su - vhk -c 'vhk-client-sync.sh --dry-run'` |
+| Verify copy | `./scripts/04-initial-sync.sh --check` | `vhk-client-sync.sh --dry-run` |
 
 Manage clients (on the server):
 
@@ -132,14 +145,14 @@ Manage clients (on the server):
 | `/etc/vhk-media-rclone/distribution.env` | server | exported folder, client accounts |
 | `/etc/vhk-media-client/client.env` | client | server, method, destination, schedule |
 
-Defaults come from `config/` and `client/` in the repository. After editing, apply with `./scripts/05-install-service.sh` (server) or `./client/install-client.sh --service-only` (client).
+Edit with your own editor (e.g. `vi`). Defaults come from `config/` and `client/` in the repository. After editing, apply with `./scripts/05-install-service.sh` (server) or `./client/install-client.sh --service-only` (client).
 
 ---
 
 ## Security
 
 * **SharePoint access.** App `vhk-media-rclone` has only `Sites.Selected` with `read` on the VHK Video [EXT] site. `03-configure-rclone.sh` checks that writing is refused.
-* **Secret.** Only in `/home/vhk/.config/rclone/rclone.conf` (mode 600) and the git-ignored `config/client-secret.local`. Never commit it. The repository is public.
+* **Secret.** Only in `/home/vhk/.config/rclone/rclone.conf` (mode 600). Never commit it. The repository is public.
 * **Client access.** Two SSH accounts on the server, no password, no shell, no forwarding.
   * `vhk-mirror` (rsync). Keys forced to `rrsync -ro`, confined to the folder.
   * `vhk-mirror-sftp` (rclone). Chrooted, read-only sftp over a read-only bind mount.
@@ -148,7 +161,7 @@ Defaults come from `config/` and `client/` in the repository. After editing, app
 ### Rotate the client secret
 
 1. Entra, App registrations, `vhk-media-rclone`, Certificates & secrets, New client secret.
-2. Put the new value in `config/client-secret.local`, then run `./scripts/03-configure-rclone.sh` and answer yes.
+2. As root: `./scripts/03-configure-rclone.sh`, answer yes, paste the new value.
 3. Delete the old secret in Entra.
 
 ---

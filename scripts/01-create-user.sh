@@ -1,27 +1,23 @@
 #!/usr/bin/env bash
 # 01-create-user.sh
+#
+# RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
+#
 # Create the non-root sync user (default: vhk) that runs the sync and owns
 # the data. Safe to run again.
 #
-# Usage: ./scripts/01-create-user.sh [--no-password]
+# Usage: ./scripts/01-create-user.sh
 set -euo pipefail
 source "$(dirname "$0")/../lib/common.sh"
 require_root
 load_settings
-
-SET_PASSWORD=1
-[[ ${1:-} == "--no-password" ]] && SET_PASSWORD=0
 
 if id "${SYNC_USER}" &>/dev/null; then
   ok "User ${SYNC_USER} already exists"
 else
   log "Creating user ${SYNC_USER}"
   useradd --create-home --shell /bin/bash --user-group "${SYNC_USER}"
-  ok "User ${SYNC_USER} created"
-  if [[ ${SET_PASSWORD} -eq 1 ]]; then
-    log "Set a password for ${SYNC_USER} (used for console/SSH login)"
-    passwd "${SYNC_USER}"
-  fi
+  ok "User ${SYNC_USER} created (no password, it only owns the data and runs the service)"
 fi
 
 # Let the user read the journal (journalctl -u vhk-sync) without root

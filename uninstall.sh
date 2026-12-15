@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # uninstall.sh
+#
+# RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
+#
 # Stop and remove the service, timer and sync script.
 # Keeps the user, the rclone config and all synced data.
 #

@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # 02-install-rclone.sh
+#
+# RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
+#
 # Install base packages and the latest official rclone build.
 # Distro rclone packages are often too old for client_credentials support.
 #

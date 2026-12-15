@@ -4,7 +4,10 @@
 # Exact mirror: new/changed files copied, deleted files removed locally.
 # Installed to /usr/local/bin/vhk-client-sync.sh, run by vhk-client-sync.service.
 #
-# Usage (as the sync user):
+# RUN AS: systemd runs it as vhk. To run it by hand, run it as root:
+#         it switches to vhk by itself, so the data stays owned by vhk.
+#
+# Usage:
 #   vhk-client-sync.sh            normal run
 #   vhk-client-sync.sh --dry-run  show what would change
 #   vhk-client-sync.sh --progress run with live progress (first pull)
@@ -21,8 +24,11 @@ if [[ -z ${SERVER_USER:-} ]]; then
   if [[ ${METHOD} == rclone ]]; then SERVER_USER="vhk-mirror-sftp"; else SERVER_USER="vhk-mirror"; fi
 fi
 
+if [[ ${EUID} -eq 0 ]]; then
+  exec runuser -u "${SYNC_USER}" -- env VHK_CLIENT_SETTINGS="${SETTINGS}" "$0" "$@"
+fi
 if [[ $(id -un) != "${SYNC_USER}" ]]; then
-  echo "Run this as user ${SYNC_USER} (current: $(id -un))" >&2
+  echo "Run this as root (current user: $(id -un))" >&2
   exit 1
 fi
 

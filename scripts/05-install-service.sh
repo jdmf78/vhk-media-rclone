@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # 05-install-service.sh
+#
+# RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
+#
 # Install the sync script and the systemd service + timer, then enable the
 # timer. Run again after changing /etc/vhk-media-rclone/settings.env.
 #

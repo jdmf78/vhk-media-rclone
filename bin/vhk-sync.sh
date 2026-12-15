@@ -2,7 +2,9 @@
 # vhk-sync.sh
 # One-way mirror: SharePoint folder (master) -> local replica.
 # Installed to /usr/local/bin/vhk-sync.sh and run by vhk-sync.service.
-# Can also be run by hand as the sync user.
+#
+# RUN AS: systemd runs it as vhk. To run it by hand, run it as root:
+#         it switches to vhk by itself, so the data stays owned by vhk.
 set -euo pipefail
 
 # UTF-8 locale so Danish characters (æøåÆØÅ) are handled and logged correctly
@@ -16,8 +18,11 @@ source "${SETTINGS}"
 
 REMOTE="${REMOTE_NAME}:${REMOTE_PATH}"
 
+if [[ ${EUID} -eq 0 ]]; then
+  exec runuser -u "${SYNC_USER}" -- env VHK_SYNC_SETTINGS="${SETTINGS}" "$0" "$@"
+fi
 if [[ $(id -un) != "${SYNC_USER}" ]]; then
-  echo "Run this as user ${SYNC_USER} (current: $(id -un))" >&2
+  echo "Run this as root (current user: $(id -un))" >&2
   exit 1
 fi
 

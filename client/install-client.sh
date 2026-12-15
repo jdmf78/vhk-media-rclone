@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # install-client.sh   (CLIENT)
+#
+# RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
+#
 # Set up a client server that pulls the replica from the vhk-media-rclone
 # server, read-only, with rsync or rclone over SSH.
 #
@@ -86,9 +89,7 @@ if id "${SYNC_USER}" &>/dev/null; then
   ok "User ${SYNC_USER} exists"
 else
   useradd --create-home --shell /bin/bash --user-group "${SYNC_USER}"
-  ok "User ${SYNC_USER} created"
-  log "Set a password for ${SYNC_USER}"
-  passwd "${SYNC_USER}"
+  ok "User ${SYNC_USER} created (no password, it only owns the data and runs the service)"
 fi
 getent group systemd-journal >/dev/null && usermod -aG systemd-journal "${SYNC_USER}"
 HOME_DIR="$(getent passwd "${SYNC_USER}" | cut -d: -f6)"
@@ -215,7 +216,7 @@ cat <<EOF
   Into        ${DEST}
   Schedule    ${SCHEDULE}
 
-  As ${SYNC_USER}:
+  As root:
     systemctl list-timers vhk-client-sync.timer
     journalctl -u vhk-client-sync.service -f
     /usr/local/bin/vhk-client-sync.sh --dry-run

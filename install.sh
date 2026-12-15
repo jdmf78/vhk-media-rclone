@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # install.sh
+#
+# RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
+#
 # Full setup on a fresh Linux server, in order:
 #   1. create sync user (vhk)
 #   2. install rclone
@@ -62,7 +65,7 @@ cat <<EOF
   Runs as       ${SYNC_USER}
   Schedule      ${SCHEDULE}
 
-  Useful commands (as ${SYNC_USER}):
+  Useful commands (as root):
     systemctl list-timers vhk-sync.timer
     journalctl -u vhk-sync.service -f
     ${REPO_DIR}/scripts/04-initial-sync.sh --check

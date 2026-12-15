@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # 03-configure-rclone.sh
+#
+# RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
+#
 # Install settings to /etc/vhk-media-rclone and write the rclone config for
 # the sync user. The client secret is asked for interactively (hidden) or
 # read from the CLIENT_SECRET environment variable. It is never written to
@@ -9,10 +12,9 @@
 #   - the remote can be listed
 #   - writing to SharePoint is refused (read-only grant)
 #
-# Secret sources, in order:
-#   1. CLIENT_SECRET environment variable
-#   2. config/client-secret.local in this clone (git-ignored, mode 600)
-#   3. hidden prompt
+# The script asks for the client secret (hidden input, just paste it).
+# Alternatives: CLIENT_SECRET environment variable, or a git-ignored file
+# config/client-secret.local in this clone.
 #
 # Usage: ./scripts/03-configure-rclone.sh
 #        CLIENT_SECRET='...' ./scripts/03-configure-rclone.sh

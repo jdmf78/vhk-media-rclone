@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # 04-initial-sync.sh
+#
+# RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
+#
 # Run the first synchronisation by hand, with live progress.
-# Can be run as root (switches to the sync user) or as the sync user.
+# rclone itself runs as vhk, so the data is owned by vhk.
 #
 # Usage:
 #   ./scripts/04-initial-sync.sh --size      show size of the source folder
@@ -10,16 +13,13 @@
 #   ./scripts/04-initial-sync.sh --check     verify local copy is identical
 set -euo pipefail
 source "$(dirname "$0")/../lib/common.sh"
+require_root
 load_settings
 
 mode="${1:-}"
 if [[ -z ${mode} ]]; then
   echo "Choose: --size | --dry-run | --full | --check"
   exit 1
-fi
-
-if [[ $(id -un) != "${SYNC_USER}" && ${EUID} -ne 0 ]]; then
-  die "Run as root or as ${SYNC_USER}"
 fi
 
 mapfile -t flags < <(sync_flags)

@@ -15,7 +15,9 @@ warn() { printf '\033[1;33m[warn]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m[fail]\033[0m %s\n' "$*" >&2; exit 1; }
 
 require_root() {
-  [[ ${EUID} -eq 0 ]] || die "Run this script as root"
+  if [[ ${EUID} -ne 0 ]]; then
+    die "This script must be run as root (you are $(id -un)). Log in as root, cd /opt/vhk-media-rclone and run it again. Never run it as the vhk user."
+  fi
 }
 
 # Load settings: installed copy first, repository copy as fallback.
@@ -52,13 +54,9 @@ check_repo_location() {
   fi
 }
 
-# Run a command as the sync user (works whether we are root or that user).
+# Run a command as the sync user (vhk). Called by root only.
 as_sync_user() {
-  if [[ $(id -un) == "${SYNC_USER}" ]]; then
-    "$@"
-  else
-    runuser -u "${SYNC_USER}" -- env LANG=C.UTF-8 LC_ALL=C.UTF-8 "$@"
-  fi
+  runuser -u "${SYNC_USER}" -- env LANG=C.UTF-8 LC_ALL=C.UTF-8 "$@"
 }
 
 # Common rclone sync flags, built from settings.

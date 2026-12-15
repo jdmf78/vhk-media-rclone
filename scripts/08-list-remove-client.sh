@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # 08-list-remove-client.sh   (SERVER)
+#
+# RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
+#
 # List the client servers allowed to pull, or remove one.
 #
 # Usage:
