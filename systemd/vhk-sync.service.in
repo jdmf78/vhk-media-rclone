@@ -3,6 +3,8 @@ Description=Mirror VHK SharePoint folder to local server (one-way, rclone)
 Documentation=https://github.com/jdmf78/vhk-media-rclone
 Wants=network-online.target
 After=network-online.target
+# Trigger client servers after every successful sync (no-op without clients)
+OnSuccess=vhk-cascade.service
 
 [Service]
 Type=oneshot

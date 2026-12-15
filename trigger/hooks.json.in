@@ -1,0 +1,20 @@
+[
+  {
+    "id": "vhk-sync",
+    "execute-command": "/usr/local/bin/vhk-trigger-request",
+    "command-working-directory": "/var/lib/vhk-trigger",
+    "pass-arguments-to-command": [
+      { "source": "string", "name": "webhook" }
+    ],
+    "http-methods": ["POST"],
+    "response-message": "Sync requested\n",
+    "trigger-rule-mismatch-http-response-code": 403,
+    "trigger-rule": {
+      "match": {
+        "type": "value",
+        "value": "@TOKEN@",
+        "parameter": { "source": "header", "name": "X-Token" }
+      }
+    }
+  }
+]

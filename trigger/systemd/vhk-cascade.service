@@ -1,0 +1,19 @@
+[Unit]
+Description=Trigger client servers after a successful VHK sync
+Documentation=https://github.com/jdmf78/vhk-media-rclone
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/vhk-cascade
+
+# Hardening (only reads /etc/vhk-media-rclone/cascade.d and calls curl)
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes

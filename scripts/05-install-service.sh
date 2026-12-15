@@ -20,6 +20,9 @@ START=1
 
 log "Installing /usr/local/bin/vhk-sync.sh"
 install -m 755 "${REPO_DIR}/bin/vhk-sync.sh" /usr/local/bin/vhk-sync.sh
+install -m 755 "${REPO_DIR}/trigger/bin/vhk-cascade" /usr/local/bin/vhk-cascade
+install -m 644 "${REPO_DIR}/trigger/systemd/vhk-cascade.service" /etc/systemd/system/vhk-cascade.service
+install -d -m 700 "${ETC_DIR}/cascade.d"
 
 render() {
   sed \

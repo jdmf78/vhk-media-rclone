@@ -14,6 +14,8 @@
 #   5. shows the command to run ON THE SERVER to allow this client
 #   6. connection test, initial pull (full / dry run / skip)
 #   7. systemd service + timer
+#   8. remote trigger: SSH + HTTPS webhook to force a pull, and cascade
+#      from the server after each sync
 #
 # Usage:
 #   ./install-client.sh --host <server> [--method rsync|rclone]
@@ -161,6 +163,21 @@ if [[ ${METHOD} == rclone ]]; then
   ok "rclone remote [${RCLONE_REMOTE}] written to ${RCLONE_CONFIG}"
 fi
 
+# Remote trigger on this client (SSH + webhook). The webhook values go into
+# the server command below, so the server can trigger this client (cascade).
+log "Remote trigger (SSH + webhook)"
+"${REPO_DIR}/trigger/setup-trigger.sh" --role client >/dev/null
+ok "Remote trigger ready (details: ./trigger/show-trigger.sh)"
+cascade_args=""
+if [[ -f /etc/vhk-trigger/info.env ]]; then
+  # shellcheck disable=SC1091
+  source /etc/vhk-trigger/info.env
+  cascade_args=" \\
+      --trigger-url ${TRIGGER_URL} \\
+      --trigger-token ${TRIGGER_TOKEN} \\
+      --trigger-pin ${TRIGGER_PIN}"
+fi
+
 # 5. Authorise on the server
 PUB="$(cat "${SSH_KEY}.pub")"
 cat <<EOF
@@ -169,9 +186,10 @@ cat <<EOF
   Run this ON THE SERVER (${SERVER_HOST}) as root to allow this client:
 
   cd /opt/vhk-media-rclone
-  ./scripts/07-add-client.sh ${CLIENT_NAME} ${METHOD} '${PUB}'
+  ./scripts/07-add-client.sh ${CLIENT_NAME} ${METHOD} '${PUB}'${cascade_args}
 
   Optional, lock to this client's IP:  add  --from <client-ip>
+  The --trigger-* values let the server trigger this client after each sync.
   ------------------------------------------------------------------
 
 EOF
@@ -221,5 +239,6 @@ cat <<EOF
     systemctl list-timers vhk-client-sync.timer
     journalctl -u vhk-client-sync.service -f
     /usr/local/bin/vhk-client-sync.sh --dry-run
+    ${REPO_DIR}/trigger/show-trigger.sh   # how to trigger remotely
 
 EOF

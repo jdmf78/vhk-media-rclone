@@ -11,6 +11,10 @@
 #   ./scripts/07-add-client.sh <name> <rsync|rclone> '<ssh public key>' [--from <ip/cidr>]
 #   ./scripts/07-add-client.sh <name> <rsync|rclone> /path/to/key.pub   [--from <ip/cidr>]
 #
+# Optional cascade (the server triggers this client after each sync).
+# install-client.sh prints these values ready to paste:
+#   --trigger-url <https://client:9443/hooks/vhk-sync> --trigger-token <t> --trigger-pin <p>
+#
 # Re-running with the same name replaces that client's entry (also when
 # switching method).
 set -euo pipefail
@@ -26,8 +30,21 @@ source "${ETC_DIR}/distribution.paths"
 
 name="${1:-}"; method="${2:-}"; key="${3:-}"
 [[ $# -ge 3 ]] && shift 3
-from=""
-if [[ ${1:-} == "--from" ]]; then from="${2:-}"; fi
+from=""; t_url=""; t_token=""; t_pin=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --from)          from="${2:-}"; shift 2 ;;
+    --trigger-url)   t_url="${2:-}"; shift 2 ;;
+    --trigger-token) t_token="${2:-}"; shift 2 ;;
+    --trigger-pin)   t_pin="${2:-}"; shift 2 ;;
+    *) die "Unknown option $1" ;;
+  esac
+done
+if [[ -n ${t_url}${t_token}${t_pin} ]]; then
+  [[ ${t_url} =~ ^https://[A-Za-z0-9.:_-]+/hooks/vhk-sync$ ]] || die "Invalid --trigger-url"
+  [[ ${t_token} =~ ^[0-9a-f]{64}$ ]] || die "Invalid --trigger-token"
+  [[ ${t_pin} =~ ^[A-Za-z0-9+/=]{44}$ ]] || die "Invalid --trigger-pin"
+fi
 
 [[ ${name} =~ ^[A-Za-z0-9._-]+$ ]] || die "Name must be letters, digits, . _ - (got '${name}')"
 [[ ${method} == rsync || ${method} == rclone ]] || die "Method must be rsync or rclone"
@@ -64,6 +81,21 @@ for f in "${KEYS_DIR}/${MIRROR_USER}" "${KEYS_DIR}/${SFTP_USER}"; do
   rm -f "${tmp}"
 done
 echo "${line}" >>"${keyfile}"
+
+# Cascade entry (root only, mode 600)
+install -d -m 700 "${ETC_DIR}/cascade.d"
+rm -f "${ETC_DIR}/cascade.d/${name}.env"
+if [[ -n ${t_url} ]]; then
+  ( umask 077
+    printf 'TRIGGER_URL="%s"\nTRIGGER_TOKEN="%s"\nTRIGGER_PIN="%s"\n' "${t_url}" "${t_token}" "${t_pin}" \
+      >"${ETC_DIR}/cascade.d/${name}.env" )
+  if curl -fsS -X POST --max-time 10 -k --pinnedpubkey "sha256//${t_pin}" \
+       -H "X-Token: ${t_token}" "${t_url}" >/dev/null 2>&1; then
+    ok "Cascade enabled and tested: the server triggers ${name} after each sync"
+  else
+    warn "Cascade saved, but ${t_url} did not answer yet (firewall on the client?)"
+  fi
+fi
 
 ok "Client '${name}' added: ${method}, read-only, account ${account}${from:+, from ${from}}"
 echo "  Fingerprint: $(printf '%s %s\n' "${ktype}" "${kdata}" | ssh-keygen -lf -)"

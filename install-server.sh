@@ -12,6 +12,8 @@
 #   4. initial sync (dry run / full / skip)
 #   5. install and enable the systemd service + timer
 #   6. optional: allow client servers to pull from this server
+#   7. remote trigger: SSH + HTTPS webhook to force a sync, and cascade
+#      to clients after each sync
 #
 # Usage: ./install-server.sh
 #        ./install-server.sh --sync=full|dry-run|skip --clients=yes|no
@@ -32,12 +34,12 @@ done
 S="${REPO_DIR}/scripts"
 chmod +x "${S}"/*.sh "${REPO_DIR}/bin/vhk-sync.sh"
 
-log "Step 1/6: sync user";            "${S}/01-create-user.sh"
-log "Step 2/6: rclone";               "${S}/02-install-rclone.sh"
-log "Step 3/6: rclone configuration"; "${S}/03-configure-rclone.sh"
+log "Step 1/7: sync user";            "${S}/01-create-user.sh"
+log "Step 2/7: rclone";               "${S}/02-install-rclone.sh"
+log "Step 3/7: rclone configuration"; "${S}/03-configure-rclone.sh"
 
 load_settings
-log "Step 4/6: initial sync"
+log "Step 4/7: initial sync"
 if [[ -z ${SYNC_MODE} ]]; then
   "${S}/04-initial-sync.sh" --size || true
   echo
@@ -57,10 +59,10 @@ case "${SYNC_MODE}" in
   skip)    log "Initial sync skipped" ;;
 esac
 
-log "Step 5/6: systemd service and timer"
+log "Step 5/7: systemd service and timer"
 "${S}/05-install-service.sh"
 
-log "Step 6/6: client servers"
+log "Step 6/7: client servers"
 if [[ -z ${CLIENTS} ]]; then
   if confirm "Will other client servers pull the data from this server?"; then CLIENTS=yes; else CLIENTS=no; fi
 fi
@@ -69,6 +71,9 @@ if [[ ${CLIENTS} == yes ]]; then
 else
   log "Skipped. Run ./scripts/06-setup-distribution.sh later if you add clients."
 fi
+
+log "Step 7/7: remote trigger (SSH + webhook)"
+"${REPO_DIR}/trigger/setup-trigger.sh" --role server
 
 echo
 ok "Server installation complete"
@@ -84,5 +89,6 @@ cat <<EOF
     journalctl -u vhk-sync.service -f
     ${REPO_DIR}/scripts/04-initial-sync.sh --check
     /usr/local/bin/vhk-sync.sh            # manual run
+    ${REPO_DIR}/trigger/show-trigger.sh   # how to trigger remotely
 
 EOF

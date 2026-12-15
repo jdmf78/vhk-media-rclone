@@ -18,3 +18,12 @@ rm -f /usr/local/bin/vhk-sync.sh
 systemctl daemon-reload
 ok "Service, timer and script removed"
 log "Kept: user, ${ETC_DIR}, rclone config and synced data"
+
+# Remote trigger (keeps /etc/vhk-trigger so token and certificate survive)
+systemctl disable --now vhk-trigger.path vhk-webhook.service 2>/dev/null || true
+rm -f /etc/systemd/system/vhk-trigger.path /etc/systemd/system/vhk-webhook.service \
+      /etc/systemd/system/vhk-cascade.service /usr/local/bin/vhk-cascade \
+      /usr/local/bin/vhk-trigger-request /etc/ssh/sshd_config.d/vhk-trigger.conf
+systemctl daemon-reload
+systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
+ok "Remote trigger removed"

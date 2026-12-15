@@ -1,0 +1,28 @@
+[Unit]
+Description=VHK sync webhook (HTTPS, token protected)
+Documentation=https://github.com/jdmf78/vhk-media-rclone
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=@TRIGGER_USER@
+Group=@TRIGGER_USER@
+ExecStart=@WEBHOOK_BIN@ -hooks /etc/vhk-trigger/hooks.json -ip @WEBHOOK_BIND@ -port @WEBHOOK_PORT@ -secure -cert /etc/vhk-trigger/tls/cert.pem -key /etc/vhk-trigger/tls/key.pem
+Restart=on-failure
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadWritePaths=/var/lib/vhk-trigger
+
+[Install]
+WantedBy=multi-user.target

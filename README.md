@@ -65,6 +65,7 @@ In this order, it:
 4. runs the first sync (full, dry run or skip)
 5. installs the hourly service
 6. asks whether client servers will pull from this server. Answer **yes** if you have clients, and note the fingerprint it prints.
+7. sets up the remote trigger (SSH and HTTPS webhook) and prints how to use it.
 
 ### Or step by step instead of `install-server.sh`
 
@@ -78,6 +79,7 @@ In this order, it:
 ./scripts/04-initial-sync.sh --full
 ./scripts/05-install-service.sh
 ./scripts/06-setup-distribution.sh       # only if you have clients
+./trigger/setup-trigger.sh               # remote trigger
 ```
 
 ---
@@ -110,6 +112,7 @@ The installer creates the user `vhk` first, then:
    ```
 
 3. Tests the connection, does the first pull and installs the hourly service.
+4. Sets up the remote trigger on the client too. The server command in step 2 already contains the client's webhook values, so the server triggers the client after every sync (cascade).
 
 rsync is the default and recommended. Add `--method rclone` if you prefer rclone.
 
@@ -169,6 +172,8 @@ As **root**.
 | Next run | `systemctl list-timers vhk-sync.timer` | `systemctl list-timers vhk-client-sync.timer` |
 | Log | `journalctl -u vhk-sync -f` | `journalctl -u vhk-client-sync -f` |
 | Run now | `systemctl start vhk-sync` | `systemctl start vhk-client-sync` |
+| Trigger details | `./trigger/show-trigger.sh` | `./trigger/show-trigger.sh` |
+| Trigger log | `journalctl -t vhk-trigger -f` | `journalctl -t vhk-trigger -f` |
 | Verify copy | `./scripts/04-initial-sync.sh --check` | `vhk-client-sync.sh --dry-run` |
 
 Manage clients (on the server):
@@ -180,6 +185,94 @@ Manage clients (on the server):
 
 ---
 
+## Remote trigger (sync now)
+
+Installed automatically on the server and on every client. A trigger on the **server** starts the SharePoint sync. A trigger on a **client** starts the pull from the server.
+
+```
+SSH / webhook / Power Automate ──> touch /var/lib/vhk-trigger/request ──> systemd starts the sync
+```
+
+* A sync never runs twice at once. A trigger that arrives during a running sync causes one extra run straight after.
+* **Cascade.** When the server's sync finishes, it triggers every client through its webhook, so changes reach the clients within minutes.
+
+Show the URL, token and commands for a machine (as root):
+
+```bash
+./trigger/show-trigger.sh
+```
+
+### 1. SSH trigger
+
+On the machine that should be triggered, allow a key (as root):
+
+```bash
+./trigger/manage-keys.sh --add <name> '<ssh public key>' [--from <ip/cidr>]
+./trigger/manage-keys.sh --list
+./trigger/manage-keys.sh --remove <name>
+```
+
+Trigger it from anywhere with SSH access:
+
+```bash
+ssh -i <private key> vhk-trigger@<host>
+```
+
+The key can only request a sync. No shell, no files, no forwarding.
+
+### 2. HTTPS webhook
+
+```bash
+curl -X POST -k --pinnedpubkey 'sha256//<pin>' -H 'X-Token: <token>' https://<host>:9443/hooks/vhk-sync
+```
+
+* Port 9443, TLS with a self-signed certificate. `--pinnedpubkey` checks it is the right machine.
+* Wrong or missing token returns 403. Only POST is accepted.
+* New token (old stops working): `./trigger/manage-keys.sh --new-token`
+
+### 3. Power Automate (sync when SharePoint changes)
+
+Power Automate runs in Microsoft's cloud, so the server's webhook must be reachable from the internet. Use a **Cloudflare Tunnel** instead of opening a port in the router (as root on the server):
+
+```bash
+# Install cloudflared: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
+cloudflared tunnel login
+cloudflared tunnel create vhk-sync
+cloudflared tunnel route dns vhk-sync vhk-sync.<your-domain>
+```
+
+`/etc/cloudflared/config.yml`:
+
+```yaml
+tunnel: vhk-sync
+credentials-file: /root/.cloudflared/<tunnel-id>.json
+ingress:
+  - hostname: vhk-sync.<your-domain>
+    path: ^/hooks/vhk-sync$
+    service: https://localhost:9443
+    originRequest:
+      noTLSVerify: true
+  - service: http_status:404
+```
+
+```bash
+cloudflared service install && systemctl enable --now cloudflared
+```
+
+Then create the flow at [make.powerautomate.com](https://make.powerautomate.com):
+
+1. **Trigger:** SharePoint "When a file is created or modified (properties only)". Site `https://viiborghk.sharepoint.com/sites/VHKVideoEXT`, library `Documents`.
+2. **Action:** HTTP. Method `POST`, URI `https://vhk-sync.<your-domain>/hooks/vhk-sync`, header `X-Token` = the server token from `show-trigger.sh`.
+3. Save. Make a second flow with the trigger "When a file is deleted" and the same HTTP action, so deletions also sync straight away.
+
+Notes:
+
+* The HTTP action is a **Premium** connector and needs a Power Automate Premium licence.
+* Many uploads at once give many calls. That is fine: they collapse into one sync plus at most one extra run.
+* Clients follow automatically through the cascade. They do not need to be reachable from the internet.
+
+---
+
 ## Settings
 
 | File | Machine | Controls |
@@ -187,6 +280,7 @@ Manage clients (on the server):
 | `/etc/vhk-media-rclone/settings.env` | server | SharePoint folder, destination, schedule |
 | `/etc/vhk-media-rclone/distribution.env` | server | exported folder, client accounts |
 | `/etc/vhk-media-client/client.env` | client | server, method, destination, schedule |
+| `/etc/vhk-trigger/trigger.env` | both | SSH trigger and webhook on/off, port, address |
 
 Edit with your own editor (e.g. `vi`). Defaults come from `config/` and `client/` in the repository. After editing, apply with `./scripts/05-install-service.sh` (server) or `./install-client.sh --service-only` (client).
 
@@ -199,7 +293,8 @@ Edit with your own editor (e.g. `vi`). Defaults come from `config/` and `client/
 * **Client access.** Two SSH accounts on the server, no password, no shell, no forwarding.
   * `vhk-mirror` (rsync). Keys forced to `rrsync -ro`, confined to the folder.
   * `vhk-mirror-sftp` (rclone). Chrooted, read-only sftp over a read-only bind mount.
-* **Keys.** Stored in `/etc/ssh/vhk-mirror/`, owned by root. Clients pin the server host key.
+* **Keys.** Stored in `/etc/ssh/vhk-mirror/` and `/etc/ssh/vhk-trigger/`, owned by root. Clients pin the server host key.
+* **Trigger.** Account `vhk-trigger` can only touch one file. The webhook runs as that account with systemd hardening, needs a 256-bit token and uses TLS. The server pins each client's certificate for the cascade.
 
 ### Rotate the client secret
 
@@ -218,6 +313,8 @@ Edit with your own editor (e.g. `vi`). Defaults come from `config/` and `client/
 | Client `Permission denied (publickey)` | Client not added on server. Check `08-list-remove-client.sh --list`. |
 | Client `Host key verification failed` | Server reinstalled. Verify fingerprint, delete `/home/vhk/.ssh/known_hosts_vhk-media-rclone`, rerun installer. |
 | rclone client sees empty folder | On server: `mount /srv/vhk-mirror/General` |
+| Webhook not reachable | `systemctl status vhk-webhook`, and allow TCP 9443 in the firewall from the LAN. |
+| Trigger does nothing | `journalctl -t vhk-trigger -n 20` and `systemctl status vhk-trigger.path` |
 | Office files give checksum errors | Server: set `EXTRA_FLAGS="--ignore-checksum --ignore-size"` in settings.env, run `05-install-service.sh`. |
 
 ## Uninstall

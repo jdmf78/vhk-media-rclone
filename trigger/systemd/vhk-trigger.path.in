@@ -1,0 +1,10 @@
+[Unit]
+Description=Start @SERVICE@ when a remote sync is requested
+Documentation=https://github.com/jdmf78/vhk-media-rclone
+
+[Path]
+PathModified=/var/lib/vhk-trigger/request
+Unit=@SERVICE@
+
+[Install]
+WantedBy=multi-user.target

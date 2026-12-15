@@ -23,7 +23,7 @@ from_re='from="([^"]+)"'
 case "${1:-}" in
   --list)
     found=0
-    printf '%-20s %-7s %-18s %s\n' NAME METHOD FROM FINGERPRINT
+    printf '%-20s %-7s %-18s %-8s %s\n' NAME METHOD FROM CASCADE FINGERPRINT
     for f in "${KEYFILES[@]}"; do
       [[ -f ${f} ]] || continue
       while IFS= read -r line; do
@@ -34,7 +34,8 @@ case "${1:-}" in
         fr="any"
         [[ ${line} =~ ${from_re} ]] && fr="${BASH_REMATCH[1]}"
         fp="$(printf '%s %s\n' "${ktype}" "${kdata}" | ssh-keygen -lf - | awk '{print $2}')"
-        printf '%-20s %-7s %-18s %s\n' "${n}" "${m}" "${fr}" "${fp}"
+        cas="no"; [[ -f ${ETC_DIR}/cascade.d/${n}.env ]] && cas="yes"
+        printf '%-20s %-7s %-18s %-8s %s\n' "${n}" "${m}" "${fr}" "${cas}" "${fp}"
       done <"${f}"
     done
     [[ ${found} -eq 1 ]] || echo "(no clients configured)"
@@ -53,6 +54,7 @@ case "${1:-}" in
         removed=1
       fi
     done
+    rm -f "${ETC_DIR}/cascade.d/${name}.env"
     [[ ${removed} -eq 1 ]] || die "No client named '${name}'"
     ok "Client '${name}' removed. Its key can no longer connect."
     ;;

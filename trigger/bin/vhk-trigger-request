@@ -1,0 +1,11 @@
+#!/bin/sh
+# vhk-trigger-request
+# Requests a sync by touching the trigger file. The systemd path unit
+# vhk-trigger.path then starts the local sync service.
+# Called by the SSH trigger (ForceCommand) and by the webhook.
+# Installed to /usr/local/bin/vhk-trigger-request.
+set -eu
+source_name="${1:-manual}"
+touch /var/lib/vhk-trigger/request
+logger -t vhk-trigger "Sync requested via ${source_name}" 2>/dev/null || true
+echo "Sync requested on $(hostname) via ${source_name}"

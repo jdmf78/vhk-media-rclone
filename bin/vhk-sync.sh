@@ -55,6 +55,17 @@ if [[ -n ${EXTRA_FLAGS:-} ]]; then
   flags+=("${extra[@]}")
 fi
 
-echo "Sync start: ${REMOTE} -> ${DEST}"
-/usr/bin/rclone sync "${REMOTE}" "${DEST}" "${flags[@]}"
-echo "Sync finished: ${REMOTE} -> ${DEST}"
+# A remote trigger during a running sync is not lost: if the trigger file
+# was touched after this run started, run once more (max 3 runs).
+REQUEST="/var/lib/vhk-trigger/request"
+for run in 1 2 3; do
+  start="$(date +%s)"
+  echo "Sync start: ${REMOTE} -> ${DEST}"
+  /usr/bin/rclone sync "${REMOTE}" "${DEST}" "${flags[@]}"
+  echo "Sync finished: ${REMOTE} -> ${DEST}"
+  if [[ -f ${REQUEST} && $(stat -c %Y "${REQUEST}") -gt ${start} && ${run} -lt 3 ]]; then
+    echo "New sync request arrived during the run, syncing again"
+  else
+    break
+  fi
+done

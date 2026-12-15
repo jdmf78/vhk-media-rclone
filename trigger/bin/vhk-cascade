@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# vhk-cascade   (SERVER)
+# After a successful SharePoint sync, trigger every client that has a
+# webhook registered (scripts/07-add-client.sh --trigger-...), so clients
+# pull straight away instead of waiting for their timer.
+# Run by vhk-cascade.service (OnSuccess= of vhk-sync.service).
+# Installed to /usr/local/bin/vhk-cascade.
+set -uo pipefail
+
+DIR="/etc/vhk-media-rclone/cascade.d"
+shopt -s nullglob
+files=("${DIR}"/*.env)
+if [[ ${#files[@]} -eq 0 ]]; then
+  echo "No clients registered for cascade"
+  exit 0
+fi
+
+for f in "${files[@]}"; do
+  name="$(basename "${f}" .env)"
+  (
+    # shellcheck disable=SC1090
+    source "${f}"
+    # -k only skips the CA check; the certificate is pinned with --pinnedpubkey
+    if curl -fsS -X POST --max-time 15 -k \
+         --pinnedpubkey "sha256//${TRIGGER_PIN}" \
+         -H "X-Token: ${TRIGGER_TOKEN}" \
+         "${TRIGGER_URL}" >/dev/null; then
+      echo "Triggered client ${name}"
+    else
+      echo "Could not trigger client ${name} (${TRIGGER_URL})" >&2
+    fi
+  )
+done
+exit 0

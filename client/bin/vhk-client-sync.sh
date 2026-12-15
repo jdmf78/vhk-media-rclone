@@ -42,6 +42,7 @@ if ! flock -n 9; then
   exit 0
 fi
 
+pull() {
 echo "Pull start (${METHOD}): ${SERVER_USER}@${SERVER_HOST} -> ${DEST}"
 
 case "${METHOD}" in
@@ -73,3 +74,17 @@ case "${METHOD}" in
 esac
 
 echo "Pull finished: ${DEST}"
+}
+
+# A remote trigger during a running pull is not lost: if the trigger file
+# was touched after this run started, pull once more (max 3 runs).
+REQUEST="/var/lib/vhk-trigger/request"
+for run in 1 2 3; do
+  start="$(date +%s)"
+  pull
+  if [[ -z ${mode} && -f ${REQUEST} && $(stat -c %Y "${REQUEST}") -gt ${start} && ${run} -lt 3 ]]; then
+    echo "New sync request arrived during the pull, pulling again"
+  else
+    break
+  fi
+done
