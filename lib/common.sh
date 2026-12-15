@@ -70,15 +70,6 @@ as_sync_user() {
   runuser -u "${SYNC_USER}" -- env LANG=C.UTF-8 LC_ALL=C.UTF-8 "$@"
 }
 
-# Open firewall port for the allowed network, only if ufw is active.
-#   ufw_allow <port> <network>
-ufw_allow() {
-  if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active"; then
-    ufw allow from "$2" to any port "$1" proto tcp >/dev/null
-    ok "Firewall: port $1 allowed from $2"
-  fi
-}
-
 reload_sshd() {
   sshd -t || die "sshd configuration test failed"
   systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null \

@@ -176,7 +176,7 @@ Edit with `vi`, then rerun `./scripts/05-install-service.sh` (server) or `./inst
 * **rsync.** Clients log in as `vhk` with keys only. Each key is forced to `rrsync -ro` on the data folder and limited to `10.15.2.0/24`. No password, no shell, no forwarding for `vhk` over SSH.
 * **Trigger.** Account `vhk-trigger` can only touch one file. Webhook: TLS and a 256-bit token, from anywhere. The server pins each client certificate for the cascade.
 * **Keys** live in `/etc/ssh/vhk-clients/` and `/etc/ssh/vhk-trigger/`, owned by root. Clients pin the server host key.
-* If `ufw` is active: port 22 for rsync from `10.15.2.0/24`, ports 22 and 9443 for triggers from anywhere.
+* **Firewall.** The scripts never change the firewall. Open port 22 (rsync, SSH trigger) and 9443 (webhook) yourself if needed.
 
 **Rotate the secret:** create a new one in Entra (App registrations, `vhk-media-rclone`, Certificates & secrets), run `./scripts/03-configure-rclone.sh`, paste it, delete the old one.
 

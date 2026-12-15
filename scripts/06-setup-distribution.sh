@@ -54,7 +54,6 @@ Match User ${SYNC_USER}
     PermitTunnel no
 EOF
 reload_sshd
-ufw_allow 22 "${ALLOWED_NETWORK}"
 
 ok "Client access ready: rsync as ${SYNC_USER}, read-only, from ${ALLOWED_NETWORK}"
 echo "  Server host key fingerprint (clients confirm this):"

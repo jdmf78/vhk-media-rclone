@@ -90,8 +90,6 @@ systemctl daemon-reload
 systemctl enable --now vhk-trigger.path
 systemctl enable vhk-webhook.service
 systemctl restart vhk-webhook.service
-ufw_allow "${WEBHOOK_PORT}" any
-ufw_allow 22 any
 ok "Remote trigger ready (starts ${SERVICE})"
 
 "${T}/show-trigger.sh"
