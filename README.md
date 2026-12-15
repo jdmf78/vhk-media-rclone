@@ -188,7 +188,7 @@ Edit with `vi`, then rerun `./scripts/05-install-service.sh` (server) or `./inst
 | `ls` shows `$'\303\270'` instead of ø | Log in again, or `export LANG=C.UTF-8`. |
 | Client `Permission denied (publickey)` | Client not added, or not on 10.15.2.x. `08-list-remove-client.sh --list` |
 | Client `Host key verification failed` | Server reinstalled. Check fingerprint, delete `/home/vhk/.ssh/known_hosts_vhk-media-rclone`, rerun `./install-client.sh`. |
-| Webhook not reachable | `systemctl status vhk-webhook`, firewall port 9443 from 10.15.2.0/24. |
+| Webhook not reachable | `systemctl status vhk-webhook`, and check that your firewall allows port 9443. |
 | Office files give checksum errors | Server: `EXTRA_FLAGS="--ignore-checksum --ignore-size"` in settings.env. |
 
 ## Uninstall
