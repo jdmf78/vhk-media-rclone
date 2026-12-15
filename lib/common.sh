@@ -15,7 +15,7 @@ warn() { printf '\033[1;33m[warn]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m[fail]\033[0m %s\n' "$*" >&2; exit 1; }
 
 require_root() {
-  [[ ${EUID} -eq 0 ]] || die "Run this script with sudo: sudo $0 $*"
+  [[ ${EUID} -eq 0 ]] || die "Run this script as root"
 }
 
 # Load settings: installed copy first, repository copy as fallback.
@@ -38,6 +38,18 @@ load_settings() {
   RCLONE_CONFIG_DIR="$(dirname "${RCLONE_CONFIG}")"
   # shellcheck disable=SC2034
   REMOTE_SPEC="${REMOTE_NAME}:${REMOTE_PATH}"
+  check_repo_location
+}
+
+# The repository must not be inside the data folder or the other way round
+# (e.g. cloning into /home/vhk creates /home/vhk/vhk-media-rclone = data).
+check_repo_location() {
+  local repo data
+  repo="$(realpath -m "${REPO_DIR}")"
+  data="$(realpath -m "${DEST_ROOT}")"
+  if [[ ${repo} == "${data}" || ${repo} == "${data}"/* || ${data} == "${repo}"/* ]]; then
+    die "Repository (${repo}) overlaps the data folder (${data}). Clone it to /opt/vhk-media-rclone instead."
+  fi
 }
 
 # Run a command as the sync user (works whether we are root or that user).

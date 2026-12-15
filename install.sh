@@ -7,8 +7,8 @@
 #   4. initial sync (dry run / full / skip)
 #   5. install and enable the systemd service + timer
 #
-# Usage: sudo ./install.sh
-#        sudo ./install.sh --sync=full|dry-run|skip
+# Usage: ./install.sh
+#        ./install.sh --sync=full|dry-run|skip
 set -euo pipefail
 source "$(dirname "$0")/lib/common.sh"
 require_root

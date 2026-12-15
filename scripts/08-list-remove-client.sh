@@ -3,8 +3,8 @@
 # List the client servers allowed to pull, or remove one.
 #
 # Usage:
-#   sudo ./scripts/08-list-remove-client.sh --list
-#   sudo ./scripts/08-list-remove-client.sh --remove <name>
+#   ./scripts/08-list-remove-client.sh --list
+#   ./scripts/08-list-remove-client.sh --remove <name>
 set -euo pipefail
 source "$(dirname "$0")/../lib/common.sh"
 require_root

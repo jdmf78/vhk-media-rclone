@@ -3,7 +3,7 @@
 # Install base packages and the latest official rclone build.
 # Distro rclone packages are often too old for client_credentials support.
 #
-# Usage: sudo ./scripts/02-install-rclone.sh
+# Usage: ./scripts/02-install-rclone.sh
 set -euo pipefail
 source "$(dirname "$0")/../lib/common.sh"
 require_root

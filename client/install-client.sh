@@ -12,9 +12,9 @@
 #   7. systemd service + timer
 #
 # Usage:
-#   sudo ./client/install-client.sh [--host <server>] [--method rsync|rclone]
+#   ./client/install-client.sh [--host <server>] [--method rsync|rclone]
 #                                   [--sync=full|dry-run|skip]
-#   sudo ./client/install-client.sh --service-only   (re-apply settings/units)
+#   ./client/install-client.sh --service-only   (re-apply settings/units)
 set -euo pipefail
 source "$(dirname "$0")/../lib/common.sh"
 require_root
@@ -46,6 +46,7 @@ fi
 # shellcheck disable=SC1090
 source "${CETC}"
 [[ ${METHOD} == rsync || ${METHOD} == rclone ]] || die "METHOD must be rsync or rclone"
+check_repo_location
 if [[ -z ${SERVER_USER:-} ]]; then
   if [[ ${METHOD} == rclone ]]; then SERVER_USER="vhk-mirror-sftp"; else SERVER_USER="vhk-mirror"; fi
 fi
@@ -163,10 +164,10 @@ PUB="$(cat "${SSH_KEY}.pub")"
 cat <<EOF
 
   ------------------------------------------------------------------
-  Run this ON THE SERVER (${SERVER_HOST}) to allow this client:
+  Run this ON THE SERVER (${SERVER_HOST}) as root to allow this client:
 
   cd /opt/vhk-media-rclone
-  sudo ./scripts/07-add-client.sh ${CLIENT_NAME} ${METHOD} '${PUB}'
+  ./scripts/07-add-client.sh ${CLIENT_NAME} ${METHOD} '${PUB}'
 
   Optional, lock to this client's IP:  add  --from <client-ip>
   ------------------------------------------------------------------

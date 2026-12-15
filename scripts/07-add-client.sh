@@ -5,8 +5,8 @@
 #   rclone -> key added for SFTP_USER (chrooted read-only sftp, see sshd)
 #
 # Usage:
-#   sudo ./scripts/07-add-client.sh <name> <rsync|rclone> '<ssh public key>' [--from <ip/cidr>]
-#   sudo ./scripts/07-add-client.sh <name> <rsync|rclone> /path/to/key.pub   [--from <ip/cidr>]
+#   ./scripts/07-add-client.sh <name> <rsync|rclone> '<ssh public key>' [--from <ip/cidr>]
+#   ./scripts/07-add-client.sh <name> <rsync|rclone> /path/to/key.pub   [--from <ip/cidr>]
 #
 # Re-running with the same name replaces that client's entry (also when
 # switching method).

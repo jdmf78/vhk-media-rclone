@@ -19,7 +19,7 @@ if [[ -z ${mode} ]]; then
 fi
 
 if [[ $(id -un) != "${SYNC_USER}" && ${EUID} -ne 0 ]]; then
-  die "Run as ${SYNC_USER} or with sudo"
+  die "Run as root or as ${SYNC_USER}"
 fi
 
 mapfile -t flags < <(sync_flags)

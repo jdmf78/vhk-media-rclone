@@ -14,8 +14,8 @@
 #   2. config/client-secret.local in this clone (git-ignored, mode 600)
 #   3. hidden prompt
 #
-# Usage: sudo ./scripts/03-configure-rclone.sh
-#        sudo CLIENT_SECRET='...' ./scripts/03-configure-rclone.sh
+# Usage: ./scripts/03-configure-rclone.sh
+#        CLIENT_SECRET='...' ./scripts/03-configure-rclone.sh
 set -euo pipefail
 source "$(dirname "$0")/../lib/common.sh"
 require_root

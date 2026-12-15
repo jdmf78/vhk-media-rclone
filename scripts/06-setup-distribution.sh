@@ -11,7 +11,7 @@
 # Both accounts: no password, no terminal, no forwarding, keys managed by
 # root in KEYS_DIR. Clients are added with 07-add-client.sh.
 #
-# Usage: sudo ./scripts/06-setup-distribution.sh
+# Usage: ./scripts/06-setup-distribution.sh
 set -euo pipefail
 source "$(dirname "$0")/../lib/common.sh"
 require_root
@@ -169,4 +169,4 @@ fi
 echo
 echo "  Next, for every client server:"
 echo "    1. run client/install-client.sh on the client (prints its public key)"
-echo "    2. here: sudo ./scripts/07-add-client.sh <name> <rsync|rclone> '<public key>'"
+echo "    2. here (as root): ./scripts/07-add-client.sh <name> <rsync|rclone> '<public key>'"

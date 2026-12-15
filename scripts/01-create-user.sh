@@ -3,7 +3,7 @@
 # Create the non-root sync user (default: vhk) that runs the sync and owns
 # the data. Safe to run again.
 #
-# Usage: sudo ./scripts/01-create-user.sh [--no-password]
+# Usage: ./scripts/01-create-user.sh [--no-password]
 set -euo pipefail
 source "$(dirname "$0")/../lib/common.sh"
 require_root
@@ -24,7 +24,7 @@ else
   fi
 fi
 
-# Let the user read the journal (journalctl -u vhk-sync) without sudo
+# Let the user read the journal (journalctl -u vhk-sync) without root
 if getent group systemd-journal >/dev/null; then
   usermod -aG systemd-journal "${SYNC_USER}"
   ok "${SYNC_USER} added to systemd-journal group"

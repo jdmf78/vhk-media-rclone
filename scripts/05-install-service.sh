@@ -3,7 +3,7 @@
 # Install the sync script and the systemd service + timer, then enable the
 # timer. Run again after changing /etc/vhk-media-rclone/settings.env.
 #
-# Usage: sudo ./scripts/05-install-service.sh [--no-start]
+# Usage: ./scripts/05-install-service.sh [--no-start]
 set -euo pipefail
 source "$(dirname "$0")/../lib/common.sh"
 require_root

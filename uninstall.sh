@@ -3,7 +3,7 @@
 # Stop and remove the service, timer and sync script.
 # Keeps the user, the rclone config and all synced data.
 #
-# Usage: sudo ./uninstall.sh
+# Usage: ./uninstall.sh
 set -euo pipefail
 source "$(dirname "$0")/lib/common.sh"
 require_root
