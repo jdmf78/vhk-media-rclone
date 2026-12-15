@@ -1,26 +1,30 @@
 #!/usr/bin/env bash
-# install.sh
+# install-server.sh   (SERVER: pulls from SharePoint)
 #
 # RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
 #
-# Full setup on a fresh Linux server, in order:
+# For the ONE server that pulls from SharePoint. Client servers use
+# install-client.sh instead.
+#
 #   1. create sync user (vhk)
 #   2. install rclone
 #   3. configure rclone (asks for client secret) and test read-only access
 #   4. initial sync (dry run / full / skip)
 #   5. install and enable the systemd service + timer
+#   6. optional: allow client servers to pull from this server
 #
-# Usage: ./install.sh
-#        ./install.sh --sync=full|dry-run|skip
+# Usage: ./install-server.sh
+#        ./install-server.sh --sync=full|dry-run|skip --clients=yes|no
 set -euo pipefail
 source "$(dirname "$0")/lib/common.sh"
 require_root
 
-SYNC_MODE=""
+SYNC_MODE=""; CLIENTS=""
 for arg in "$@"; do
   case "${arg}" in
     --sync=full|--sync=dry-run|--sync=skip) SYNC_MODE="${arg#--sync=}" ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    --clients=yes|--clients=no) CLIENTS="${arg#--clients=}" ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) die "Unknown option ${arg}" ;;
   esac
 done
@@ -28,12 +32,12 @@ done
 S="${REPO_DIR}/scripts"
 chmod +x "${S}"/*.sh "${REPO_DIR}/bin/vhk-sync.sh"
 
-log "Step 1/5: sync user";            "${S}/01-create-user.sh"
-log "Step 2/5: rclone";               "${S}/02-install-rclone.sh"
-log "Step 3/5: rclone configuration"; "${S}/03-configure-rclone.sh"
+log "Step 1/6: sync user";            "${S}/01-create-user.sh"
+log "Step 2/6: rclone";               "${S}/02-install-rclone.sh"
+log "Step 3/6: rclone configuration"; "${S}/03-configure-rclone.sh"
 
 load_settings
-log "Step 4/5: initial sync"
+log "Step 4/6: initial sync"
 if [[ -z ${SYNC_MODE} ]]; then
   "${S}/04-initial-sync.sh" --size || true
   echo
@@ -53,11 +57,21 @@ case "${SYNC_MODE}" in
   skip)    log "Initial sync skipped" ;;
 esac
 
-log "Step 5/5: systemd service and timer"
+log "Step 5/6: systemd service and timer"
 "${S}/05-install-service.sh"
 
+log "Step 6/6: client servers"
+if [[ -z ${CLIENTS} ]]; then
+  if confirm "Will other client servers pull the data from this server?"; then CLIENTS=yes; else CLIENTS=no; fi
+fi
+if [[ ${CLIENTS} == yes ]]; then
+  "${S}/06-setup-distribution.sh"
+else
+  log "Skipped. Run ./scripts/06-setup-distribution.sh later if you add clients."
+fi
+
 echo
-ok "Installation complete"
+ok "Server installation complete"
 cat <<EOF
 
   Source        ${REMOTE_SPEC}

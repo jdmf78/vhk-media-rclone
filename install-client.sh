@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# install-client.sh   (CLIENT)
+# install-client.sh   (CLIENT: pulls from the vhk-media-rclone server)
 #
 # RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
 #
-# Set up a client server that pulls the replica from the vhk-media-rclone
-# server, read-only, with rsync or rclone over SSH.
+# For client servers. Pulls the data from the vhk-media-rclone server on the
+# local network, read-only, with rsync or rclone over SSH. Never contacts
+# SharePoint and never needs the client secret.
 #
 #   1. settings to /etc/vhk-media-client/client.env
 #   2. local user (vhk), UTF-8 locale, data folder
@@ -15,11 +16,11 @@
 #   7. systemd service + timer
 #
 # Usage:
-#   ./client/install-client.sh [--host <server>] [--method rsync|rclone]
-#                                   [--sync=full|dry-run|skip]
-#   ./client/install-client.sh --service-only   (re-apply settings/units)
+#   ./install-client.sh --host <server> [--method rsync|rclone]
+#                       [--sync=full|dry-run|skip]
+#   ./install-client.sh --service-only   (re-apply settings/units)
 set -euo pipefail
-source "$(dirname "$0")/../lib/common.sh"
+source "$(dirname "$0")/lib/common.sh"
 require_root
 
 CLIENT_DIR="${REPO_DIR}/client"
@@ -33,7 +34,7 @@ while [[ $# -gt 0 ]]; do
     --method) opt_method="$2"; shift 2 ;;
     --sync=full|--sync=dry-run|--sync=skip) SYNC_MODE="${1#--sync=}"; shift ;;
     --service-only) SERVICE_ONLY=1; shift ;;
-    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
     *) die "Unknown option $1" ;;
   esac
 done

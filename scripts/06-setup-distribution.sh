@@ -171,5 +171,5 @@ if [[ -f /etc/ssh/ssh_host_ed25519_key.pub ]]; then
 fi
 echo
 echo "  Next, for every client server:"
-echo "    1. run client/install-client.sh on the client (prints its public key)"
+echo "    1. on the client: ./install-client.sh --host <this server> (prints its key)"
 echo "    2. here (as root): ./scripts/07-add-client.sh <name> <rsync|rclone> '<public key>'"

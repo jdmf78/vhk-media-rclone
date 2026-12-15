@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# uninstall.sh
+# uninstall-server.sh   (SERVER)
 #
 # RUN AS: root only. Never as vhk. (cd /opt/vhk-media-rclone first)
 #
 # Stop and remove the service, timer and sync script.
 # Keeps the user, the rclone config and all synced data.
 #
-# Usage: ./uninstall.sh
+# Usage: ./uninstall-server.sh
 set -euo pipefail
 source "$(dirname "$0")/lib/common.sh"
 require_root

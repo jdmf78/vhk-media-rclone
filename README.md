@@ -16,6 +16,15 @@ SharePoint ──rclone, hourly :00──> SERVER ──rsync/rclone over SSH, h
 | Data (server and clients) | `/home/vhk/vhk-media-rclone/General` |
 | Data owner | user `vhk` |
 
+## Which installer?
+
+| Machine | Installer | Pulls from |
+|---|---|---|
+| **The server** (one) | `./install-server.sh` | SharePoint (needs the client secret) |
+| **Each client** (any number) | `./install-client.sh --host <server>` | The server, over the local network (no secret) |
+
+The client always fetches from the server. The server never pushes.
+
 ## Who runs what
 
 | User | Does |
@@ -41,45 +50,34 @@ git clone https://github.com/jdmf78/vhk-media-rclone.git /opt/vhk-media-rclone
 cd /opt/vhk-media-rclone
 ```
 
-### 2. Create the user `vhk`
+### 2. Install
+
+```bash
+tmux                                     # keeps running if SSH drops
+./install-server.sh
+```
+
+In this order, it:
+
+1. creates the user `vhk`
+2. installs rclone
+3. asks for the client secret (paste, hidden), then tests that read works and write is refused
+4. runs the first sync (full, dry run or skip)
+5. installs the hourly service
+6. asks whether client servers will pull from this server. Answer **yes** if you have clients, and note the fingerprint it prints.
+
+### Or step by step instead of `install-server.sh`
 
 ```bash
 ./scripts/01-create-user.sh
 ```
 
-### 3. Install rclone
-
 ```bash
 ./scripts/02-install-rclone.sh
-```
-
-### 4. Configure rclone
-
-```bash
-./scripts/03-configure-rclone.sh
-```
-
-It asks for the client secret. Paste it and press Enter (input is hidden). It then tests that reading works and writing is refused.
-
-### 5. First sync
-
-```bash
-tmux                                     # keeps running if SSH drops
+./scripts/03-configure-rclone.sh         # paste secret
 ./scripts/04-initial-sync.sh --full
-```
-
-### 6. Install the hourly service
-
-```bash
 ./scripts/05-install-service.sh
-```
-
-Steps 2 to 6 in one go: `./install.sh`
-
-### 7. Allow clients (only if you have clients)
-
-```bash
-./scripts/06-setup-distribution.sh       # note the fingerprint it prints
+./scripts/06-setup-distribution.sh       # only if you have clients
 ```
 
 ---
@@ -99,12 +97,12 @@ cd /opt/vhk-media-rclone
 ### 2. Install
 
 ```bash
-./client/install-client.sh --host <server> --method rsync
+./install-client.sh --host <server-ip-or-name>
 ```
 
 The installer creates the user `vhk` first, then:
 
-1. Shows the server fingerprint. Confirm it matches server step 7.
+1. Shows the server fingerprint. Confirm it matches the one the server printed.
 2. Prints a command. **Run it on the server as root** (in `/opt/vhk-media-rclone`), then press Enter on the client:
 
    ```bash
@@ -113,7 +111,52 @@ The installer creates the user `vhk` first, then:
 
 3. Tests the connection, does the first pull and installs the hourly service.
 
-Use `--method rclone` instead of `rsync` if you prefer rclone.
+rsync is the default and recommended. Add `--method rclone` if you prefer rclone.
+
+Deletions are mirrored. A file removed on the server is removed on the client at the next pull.
+
+### Client without this repository (copy-paste)
+
+For a client where you do not want the repository. Everything as **root**.
+
+On the **client**:
+
+```bash
+# 1. User, folder, packages
+useradd --create-home --shell /bin/bash --user-group vhk
+install -d -o vhk -g vhk -m 750 /home/vhk/vhk-media-rclone /home/vhk/vhk-media-rclone/General
+apt-get update && apt-get install -y rsync openssh-client
+
+# 2. Key for this client, print it
+runuser -u vhk -- ssh-keygen -q -t ed25519 -N "" -f /home/vhk/.ssh/vhk-media-rclone_ed25519
+cat /home/vhk/.ssh/vhk-media-rclone_ed25519.pub
+```
+
+On the **server**, with the key printed above:
+
+```bash
+cd /opt/vhk-media-rclone
+./scripts/07-add-client.sh <client-name> rsync '<public key>'
+```
+
+Back on the **client** (set `SERVER` to the server IP or name):
+
+```bash
+SERVER=192.168.10.10
+
+# 3. First pull. Answer yes to the fingerprint after checking it matches the server.
+runuser -u vhk -- rsync -a --delete \
+  -e "ssh -i /home/vhk/.ssh/vhk-media-rclone_ed25519" \
+  vhk-mirror@${SERVER}:./ /home/vhk/vhk-media-rclone/General/
+
+# 4. Hourly pull at half past
+printf '%s\n' '[Service]' 'Type=oneshot' 'User=vhk' \
+  "ExecStart=/usr/bin/rsync -a --delete -e \"ssh -i /home/vhk/.ssh/vhk-media-rclone_ed25519 -o BatchMode=yes\" vhk-mirror@${SERVER}:./ /home/vhk/vhk-media-rclone/General/" \
+  > /etc/systemd/system/vhk-client-sync.service
+printf '%s\n' '[Timer]' 'OnCalendar=*:30' 'Persistent=true' '[Install]' 'WantedBy=timers.target' \
+  > /etc/systemd/system/vhk-client-sync.timer
+systemctl daemon-reload && systemctl enable --now vhk-client-sync.timer
+```
 
 ---
 
@@ -145,7 +188,7 @@ Manage clients (on the server):
 | `/etc/vhk-media-rclone/distribution.env` | server | exported folder, client accounts |
 | `/etc/vhk-media-client/client.env` | client | server, method, destination, schedule |
 
-Edit with your own editor (e.g. `vi`). Defaults come from `config/` and `client/` in the repository. After editing, apply with `./scripts/05-install-service.sh` (server) or `./client/install-client.sh --service-only` (client).
+Edit with your own editor (e.g. `vi`). Defaults come from `config/` and `client/` in the repository. After editing, apply with `./scripts/05-install-service.sh` (server) or `./install-client.sh --service-only` (client).
 
 ---
 
@@ -180,5 +223,6 @@ Edit with your own editor (e.g. `vi`). Defaults come from `config/` and `client/
 ## Uninstall
 
 ```bash
-./uninstall.sh        # removes service, keeps user, config and data
+./uninstall-server.sh     # server: removes service, keeps user, config and data
+./uninstall-client.sh     # client: removes service, keeps user, key and data
 ```
