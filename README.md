@@ -38,23 +38,13 @@ git clone https://github.com/jdmf78/vhk-media-rclone.git /opt/vhk-media-rclone
 **SSH with a read-only deploy key** (one key per machine):
 
 ```bash
-# 1. Key for this machine
-ssh-keygen -t ed25519 -N "" -C "vhk-media-rclone deploy $(hostname -s)" -f /root/.ssh/vhk-media-rclone-deploy
-cat /root/.ssh/vhk-media-rclone-deploy.pub
+ssh-keygen -t ed25519             # press Enter for the defaults (skip if root already has a key)
+cat /root/.ssh/id_ed25519.pub
 ```
 
-2. In GitHub: repository `jdmf78/vhk-media-rclone`, Settings, Deploy keys, Add deploy key. Paste the key, title = the machine name, leave **Allow write access unticked** (read-only).
+In GitHub: repository `jdmf78/vhk-media-rclone`, Settings, Deploy keys, Add deploy key. Paste the key, leave **Allow write access unticked** (read-only). Then:
 
 ```bash
-# 3. Use the key for github.com
-cat >>/root/.ssh/config <<'EOF'
-Host github.com
-    IdentityFile /root/.ssh/vhk-media-rclone-deploy
-    IdentitiesOnly yes
-EOF
-chmod 600 /root/.ssh/config
-
-# 4. Clone (confirm GitHub's fingerprint the first time)
 git clone git@github.com:jdmf78/vhk-media-rclone.git /opt/vhk-media-rclone
 ```
 
