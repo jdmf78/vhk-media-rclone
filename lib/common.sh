@@ -64,7 +64,7 @@ sync_flags() {
   local -a f=(
     --config "${RCLONE_CONFIG}"
     --create-empty-src-dirs
-    --transfers "${TRANSFERS:-4}"
+    --transfers "${TRANSFERS:-6}"
     --checkers "${CHECKERS:-8}"
     --tpslimit "${TPSLIMIT:-10}"
     --retries 3
