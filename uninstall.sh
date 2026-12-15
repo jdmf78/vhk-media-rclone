@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# uninstall.sh
+# Stop and remove the service, timer and sync script.
+# Keeps the user, the rclone config and all synced data.
+#
+# Usage: sudo ./uninstall.sh
+set -euo pipefail
+source "$(dirname "$0")/lib/common.sh"
+require_root
+
+systemctl disable --now vhk-sync.timer 2>/dev/null || true
+systemctl stop vhk-sync.service 2>/dev/null || true
+rm -f /etc/systemd/system/vhk-sync.service /etc/systemd/system/vhk-sync.timer
+rm -f /usr/local/bin/vhk-sync.sh
+systemctl daemon-reload
+ok "Service, timer and script removed"
+log "Kept: user, ${ETC_DIR}, rclone config and synced data"

@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Shared helpers for vhk-media-rclone scripts. Source, do not execute.
+
+export LANG=C.UTF-8
+export LC_ALL=C.UTF-8
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ETC_DIR="/etc/vhk-media-rclone"
+ETC_SETTINGS="${ETC_DIR}/settings.env"
+REPO_SETTINGS="${REPO_DIR}/config/settings.env"
+
+log()  { printf '\033[1;34m[vhk]\033[0m %s\n' "$*"; }
+ok()   { printf '\033[1;32m[ ok]\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m[warn]\033[0m %s\n' "$*" >&2; }
+die()  { printf '\033[1;31m[fail]\033[0m %s\n' "$*" >&2; exit 1; }
+
+require_root() {
+  [[ ${EUID} -eq 0 ]] || die "Run this script with sudo: sudo $0 $*"
+}
+
+# Load settings: installed copy first, repository copy as fallback.
+load_settings() {
+  local f
+  if [[ -n ${VHK_SYNC_SETTINGS:-} ]]; then
+    f="${VHK_SYNC_SETTINGS}"
+  elif [[ -f ${ETC_SETTINGS} ]]; then
+    f="${ETC_SETTINGS}"
+  else
+    f="${REPO_SETTINGS}"
+  fi
+  [[ -f ${f} ]] || die "Settings file not found: ${f}"
+  # shellcheck disable=SC1090
+  source "${f}"
+  # Used by scripts that source this file
+  # shellcheck disable=SC2034
+  SETTINGS_FILE="${f}"
+  # shellcheck disable=SC2034
+  RCLONE_CONFIG_DIR="$(dirname "${RCLONE_CONFIG}")"
+  # shellcheck disable=SC2034
+  REMOTE_SPEC="${REMOTE_NAME}:${REMOTE_PATH}"
+}
+
+# Run a command as the sync user (works whether we are root or that user).
+as_sync_user() {
+  if [[ $(id -un) == "${SYNC_USER}" ]]; then
+    "$@"
+  else
+    runuser -u "${SYNC_USER}" -- env LANG=C.UTF-8 LC_ALL=C.UTF-8 "$@"
+  fi
+}
+
+# Common rclone sync flags, built from settings.
+sync_flags() {
+  local -a f=(
+    --config "${RCLONE_CONFIG}"
+    --create-empty-src-dirs
+    --transfers "${TRANSFERS:-4}"
+    --checkers "${CHECKERS:-8}"
+    --tpslimit "${TPSLIMIT:-10}"
+    --retries 3
+    --low-level-retries 10
+  )
+  [[ -n ${MAX_DELETE:-} ]] && f+=(--max-delete "${MAX_DELETE}")
+  if [[ -n ${EXTRA_FLAGS:-} ]]; then
+    local -a extra
+    read -r -a extra <<<"${EXTRA_FLAGS}"
+    f+=("${extra[@]}")
+  fi
+  printf '%s\n' "${f[@]}"
+}
+
+confirm() {
+  local prompt="$1" reply
+  read -r -p "${prompt} [y/N] " reply
+  [[ ${reply} =~ ^[YyJj]$ ]]
+}
