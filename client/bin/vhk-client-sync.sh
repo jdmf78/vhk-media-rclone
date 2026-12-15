@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# vhk-client-sync.sh   (CLIENT)
+# One-way pull: vhk-media-rclone server (master) -> this client.
+# Exact mirror: new/changed files copied, deleted files removed locally.
+# Installed to /usr/local/bin/vhk-client-sync.sh, run by vhk-client-sync.service.
+#
+# Usage (as the sync user):
+#   vhk-client-sync.sh            normal run
+#   vhk-client-sync.sh --dry-run  show what would change
+#   vhk-client-sync.sh --progress run with live progress (first pull)
+set -euo pipefail
+
+export LANG=C.UTF-8
+export LC_ALL=C.UTF-8
+
+SETTINGS="${VHK_CLIENT_SETTINGS:-/etc/vhk-media-client/client.env}"
+[[ -f ${SETTINGS} ]] || { echo "Settings file not found: ${SETTINGS}" >&2; exit 1; }
+# shellcheck disable=SC1090
+source "${SETTINGS}"
+if [[ -z ${SERVER_USER:-} ]]; then
+  if [[ ${METHOD} == rclone ]]; then SERVER_USER="vhk-mirror-sftp"; else SERVER_USER="vhk-mirror"; fi
+fi
+
+if [[ $(id -un) != "${SYNC_USER}" ]]; then
+  echo "Run this as user ${SYNC_USER} (current: $(id -un))" >&2
+  exit 1
+fi
+
+mode="${1:-}"
+mkdir -p "${DEST}"
+
+LOCK="${DEST_ROOT}/.vhk-client-sync.lock"
+exec 9>"${LOCK}"
+if ! flock -n 9; then
+  echo "Pull already running, skipping"
+  exit 0
+fi
+
+echo "Pull start (${METHOD}): ${SERVER_USER}@${SERVER_HOST} -> ${DEST}"
+
+case "${METHOD}" in
+  rsync)
+    ssh_cmd="ssh -i ${SSH_KEY} -p ${SERVER_PORT} -o IdentitiesOnly=yes -o BatchMode=yes"
+    ssh_cmd+=" -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${KNOWN_HOSTS}"
+    flags=(-a --delete --delete-delay -h --info=stats1)
+    [[ -n ${MAX_DELETE:-} ]] && flags+=(--max-delete="${MAX_DELETE}")
+    [[ ${mode} == "--dry-run" ]] && flags+=(--dry-run -v)
+    [[ ${mode} == "--progress" ]] && flags+=(--info=progress2)
+    # Path is relative to the folder the server exports (rrsync)
+    rsync "${flags[@]}" -e "${ssh_cmd}" "${SERVER_USER}@${SERVER_HOST}:./" "${DEST}/"
+    ;;
+  rclone)
+    flags=(--config "${RCLONE_CONFIG}" --create-empty-src-dirs
+           --transfers 4 --checkers 8 --retries 3 --low-level-retries 10)
+    [[ -n ${MAX_DELETE:-} ]] && flags+=(--max-delete "${MAX_DELETE}")
+    case "${mode}" in
+      --dry-run)  flags+=(--dry-run -v) ;;
+      --progress) flags+=(-P) ;;
+      *)          flags+=(--log-level INFO --stats 15m --stats-one-line) ;;
+    esac
+    /usr/bin/rclone sync "${RCLONE_REMOTE}:" "${DEST}" "${flags[@]}"
+    ;;
+  *)
+    echo "Unknown METHOD '${METHOD}' (use rsync or rclone)" >&2
+    exit 1
+    ;;
+esac
+
+echo "Pull finished: ${DEST}"

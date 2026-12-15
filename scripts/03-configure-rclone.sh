@@ -9,6 +9,11 @@
 #   - the remote can be listed
 #   - writing to SharePoint is refused (read-only grant)
 #
+# Secret sources, in order:
+#   1. CLIENT_SECRET environment variable
+#   2. config/client-secret.local in this clone (git-ignored, mode 600)
+#   3. hidden prompt
+#
 # Usage: sudo ./scripts/03-configure-rclone.sh
 #        sudo CLIENT_SECRET='...' ./scripts/03-configure-rclone.sh
 set -euo pipefail
@@ -47,6 +52,12 @@ fi
 
 if [[ ${write_config} -eq 1 ]]; then
   secret="${CLIENT_SECRET:-}"
+  # Local secret file in the clone (git-ignored, never pushed)
+  secret_file="${REPO_DIR}/config/client-secret.local"
+  if [[ -z ${secret} && -f ${secret_file} ]]; then
+    secret="$(tr -d '[:space:]' <"${secret_file}")"
+    log "Using client secret from ${secret_file}"
+  fi
   if [[ -z ${secret} ]]; then
     read -r -s -p "Paste the client secret VALUE for app ${CLIENT_ID}: " secret
     echo

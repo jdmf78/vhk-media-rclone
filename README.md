@@ -12,6 +12,14 @@ SharePoint is always the master. Files created or changed in SharePoint are down
 | Schedule | hourly (systemd timer) |
 | rclone remote | `vhk-media-rclone` |
 
+Other client servers can then pull the local copy from this server, read-only, with rsync or rclone over SSH. See [Distribution to client servers](#distribution-to-client-servers).
+
+**Full step-by-step guide for the server and the clients: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**
+
+```
+SharePoint ──rclone (hourly)──> vhk-media-rclone server ──rsync/rclone over SSH (hourly)──> client servers
+```
+
 ## Quick start on a fresh server
 
 Run as your normal admin user (with sudo rights).
@@ -47,6 +55,16 @@ Secret from an environment variable instead of the prompt:
 ```bash
 sudo CLIENT_SECRET='paste-value-here' ./install.sh
 ```
+
+Or from a local file in the clone. It is git-ignored and never pushed:
+
+```bash
+sudo install -m 600 /dev/null config/client-secret.local
+sudo nano config/client-secret.local      # paste the secret value
+sudo ./install.sh
+```
+
+**Never commit the client secret to this repository.** Anyone with it can read the SharePoint site.
 
 ## Creating the user on its own
 
@@ -111,22 +129,80 @@ sudo ./scripts/05-install-service.sh
 | `MAX_DELETE` | Optional safety net. Stops a run that would delete more files than this |
 | `EXTRA_FLAGS` | Extra rclone flags, e.g. `--ignore-checksum --ignore-size` if Office files give checksum errors |
 
+## Distribution to client servers
+
+Clients do not use the SharePoint configuration and never get the client secret. They pull from this server over SSH, using separate read-only accounts. The configuration is kept apart from the SharePoint settings:
+
+| File | Where | Purpose |
+|---|---|---|
+| `config/distribution.env` | server | read-only accounts `vhk-mirror` (rsync) and `vhk-mirror-sftp` (rclone), exported folder, chroot |
+| `client/client-settings.env` | client | server name, method (rsync or rclone), destination, schedule |
+
+On the **server**, once:
+
+```bash
+cd /opt/vhk-media-rclone
+sudo ./scripts/06-setup-distribution.sh      # prints the host key fingerprint
+```
+
+On **each client**:
+
+```bash
+sudo git clone https://github.com/jdmf78/vhk-media-rclone.git /opt/vhk-media-rclone
+cd /opt/vhk-media-rclone
+sudo ./client/install-client.sh --host <server> --method rsync    # or --method rclone
+```
+
+The client installer prints a command. Run it on the **server** to allow that client:
+
+```bash
+sudo ./scripts/07-add-client.sh <client-name> rsync '<client public key>' [--from <client-ip>]
+```
+
+Manage clients on the server:
+
+```bash
+sudo ./scripts/08-list-remove-client.sh --list
+sudo ./scripts/08-list-remove-client.sh --remove <client-name>
+```
+
+How access is restricted:
+
+* Both accounts have no password and no terminal, and cannot forward ports (sshd `Match` blocks).
+* rsync clients (`vhk-mirror`): every key is forced to `rrsync -ro`, read-only and confined to the exported folder.
+* rclone clients (`vhk-mirror-sftp`): chrooted to `/srv/vhk-mirror`, forced to read-only `internal-sftp`, and only see a read-only bind mount of the folder.
+* Client keys live in `/etc/ssh/vhk-mirror/`, owned by root, so the accounts cannot add keys themselves.
+* Clients pin the server's host key after you confirm its fingerprint.
+* Read access is given with ACLs, so new files from the SharePoint sync are readable automatically.
+
+Clients pull at half past the hour, after the server's SharePoint sync at the top of the hour. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full walkthrough.
+
 ## Repository layout
 
 ```
-install.sh                      full setup, steps 1 to 5
-uninstall.sh                    removes service, timer and script (keeps data)
-config/settings.env             all non-secret settings
-config/rclone.conf.example      example rclone config (no secret)
-lib/common.sh                   shared helpers
-bin/vhk-sync.sh                 sync script, installed to /usr/local/bin
-systemd/vhk-sync.service.in     service template
-systemd/vhk-sync.timer.in       timer template
-scripts/01-create-user.sh
-scripts/02-install-rclone.sh
-scripts/03-configure-rclone.sh
-scripts/04-initial-sync.sh
-scripts/05-install-service.sh
+install.sh                         server: full setup, steps 1 to 5
+uninstall.sh                       server: removes service, timer and script (keeps data)
+config/settings.env                server: SharePoint -> server settings (no secret)
+config/distribution.env            server: server -> clients settings
+config/rclone.conf.example         example rclone config (no secret)
+config/client-secret.local         optional local secret file (git-ignored, create yourself)
+lib/common.sh                      shared helpers
+bin/vhk-sync.sh                    server sync script, installed to /usr/local/bin
+systemd/vhk-sync.service.in        server service template
+systemd/vhk-sync.timer.in          server timer template
+scripts/01-create-user.sh          server
+scripts/02-install-rclone.sh       server (and rclone clients)
+scripts/03-configure-rclone.sh     server
+scripts/04-initial-sync.sh         server
+scripts/05-install-service.sh      server
+scripts/06-setup-distribution.sh   server: read-only SSH access for clients
+scripts/07-add-client.sh           server: allow a client key
+scripts/08-list-remove-client.sh   server: list / revoke clients
+client/install-client.sh           client: full setup
+client/client-settings.env         client settings
+client/bin/vhk-client-sync.sh      client pull script
+client/systemd/*.in                client service and timer templates
+docs/DEPLOYMENT.md                 step-by-step guide, server and clients
 ```
 
 ## Security model

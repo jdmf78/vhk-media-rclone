@@ -1,5 +1,6 @@
 # Never commit secrets or local overrides
 rclone.conf
 *.secret
+*.local
 *.local.env
 .env
